@@ -1,0 +1,56 @@
+# Design: add-modes-images-and-labels
+
+## Context
+
+All formats come from the v1 change's `references.md`: §6 (library source, image endpoints), §8 (symbols), §9 (editor capture and API probes). The API validates TTS values and some mode data (browning power, turbo time), but accepts any mode name and some values the editor does not offer. The editor is the stricter, user-visible contract, so the server enforces the editor's ranges.
+
+## Decisions
+
+### D1. Mode table (single source of truth)
+One table in `src/modes.ts`, one entry per mode: editor name per language, symbol, allowed values, how input maps to `data`, and the label template.
+
+| `name` | de label | symbol | input → `data` | allowed (editor) |
+|---|---|---|---|---|
+| `dough` | `Teig kneten /{time}` | U+E001 | `time_s` → `time` | time > 0 |
+| `turbo` | `Turbo /{time}` | U+E00B | `time_s`, `pulses?` → `time`, `pulseCount` | time 0.5/1/2 s; pulses 1–9 |
+| `browning` | `Anbraten ` | U+E026 | `time_s`, `temp`, `power` → `time`, `temperature{value,unit:"C"}`, `power` | 140–160 step 5; power gentle→`Gentle`, intense→`Intense` (required) |
+| `steaming` | `Dampfgaren /{time}` | U+E008 | `time_s`, `speed`, `reverse?`, `accessory` → `time`, `speed`, `direction` CW/CCW, `accessory` | speed soft, 0.5–5; accessory varoma→`Varoma`, basket→`SimmeringBasket`, both→`VaromaAndSimmeringBasket` |
+| `blend` | `Pürieren /{time}` | U+E01E | `time_s`, `speed` → `time`, `speed` | speed 6–8 step 0.5 |
+| `warm_up` | `Erwärmen /{temp}` | U+E019 | `temp`, `speed` → `temperature`, `speed` | 37, 40–90 step 5; speed soft/1/2 |
+| `rice_cooker` | `Reis kochen ` | U+E00D | none → no `data` key | — |
+
+- Time formatting follows the editor: `12 Min.`, `2 Sek.`, `1 Min. 30 Sek.` (exact mixed form to be checked once in the editor; fall back to whole minutes if unsure), `1 Std.` for hours.
+- Labels follow the captured editor output exactly (e.g. `Anbraten ` carries no time/temperature).
+
+### D2. Label language table
+`src/labels.ts` holds per-language strings: mode names, time units (`Min.`/`Sek.`/`Std.` vs `min`/`sec`/`h`), and the setting words used by v1's symbol fill-in and warnings (`Stufe`/`speed`, `Linkslauf`/`reverse`, `sanft`/`gentle`). Chosen once at startup from `COOKIDOO_LOCALE`. The English mode names are an assumption until checked on an English Cookidoo account (en-GB); mark them as unverified in the table.
+
+### D3. Step parts
+`StepPart` gains `{ mode: ModeInput }`; the ingredient part gains optional `text`. `buildSteps` validates and formats via the table; `stepToParts` decodes `MODE` annotations of known names back into mode parts (unknown names are kept under `other_annotations`). The one-action-per-step warning counts modes as actions.
+
+### D4. Image upload
+Flow from `miaucl/cookidoo-api` (`upload_custom_recipe_image`): GET signature from `created-recipes/<lang>/image/signature`, POST multipart to `https://api-eu.cloudinary.com/v1_1/vorwerk-users-gc/image/upload` with `api_key`, `upload_preset=prod-customer-recipe-signed`, timestamp and signature, then PATCH `image` with the returned path and `isImageOwnedByUser: true`. Verify once with a throwaway recipe (script with a local file; the WSL browser cannot drive the Cloudinary widget). Input: https URL (fetched server-side, size and type checked) or base64. Upload failure after create becomes a warning, not an error.
+
+### D4b. Image search, square crop, attribution
+- `find_image(query)`: `GET https://api.openverse.org/v1/images/?q=<query>&license=cc0,pdm,by,by-sa&page_size=5` (anonymous access, low rate limit is fine for personal use). Return url, license, license_url, creator, foreign_landing_url, title.
+- `image` input accepts an https URL, base64, or a `find_image` result (`{url, license, creator, …}`); when the result carries a license needing credit, the credit line is added to the hints.
+- Safe download: https only; resolve the host and refuse private, loopback and link-local addresses; no redirects to another host; 10 s timeout; stop reading past 10 MB; content type must be JPEG, PNG or WebP.
+- Crop with `sharp`: centred square of the shorter side, JPEG quality 85, max 2000 px.
+
+### D4a. Delete with confirmation
+`delete_recipe(id, confirm_name)`: GET the recipe, compare `confirm_name` with its name exactly, then DELETE (endpoint verified when cleaning up the v1 spike recipes). Tool annotation `destructiveHint: true`; the description says to confirm with the user first. No bulk delete, no delete by name. Counts against the rate limit like every tool.
+
+### D5. Slow Cooking and TM7-only modes
+Not offered in the created-recipe editor; official recipes expose only display text. Time-boxed investigation (TS library source, app captures). Ship nothing unless a name is verified to render and run on the TM7.
+
+### D6. Token cache (conditional)
+Only if logs show Cloudflare blocking logins: store tokens in Vercel KV keyed by account email, single refresh via KV lock. Otherwise skipped.
+
+## Alternatives rejected
+- Claude writes mode labels: error-prone and unnecessary, since labels are fixed per mode.
+- API ranges: they accept values the editor never offers; the TM7 behaviour for those is unknown.
+
+## Risks
+- English labels unverified → keep German as default; mark English as best effort.
+- The image flow may have changed since the library's version → the verification step comes first.
+- Mode values outside the captured ones (e.g. dough maximum time) → keep checks to what was observed; extend when seen.

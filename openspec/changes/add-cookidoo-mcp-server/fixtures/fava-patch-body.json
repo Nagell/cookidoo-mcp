@@ -1,0 +1,314 @@
+{
+  "ingredients": [
+    {
+      "type": "INGREDIENT",
+      "text": "300 g Fava-Linsen oder gelbe Linsen"
+    },
+    {
+      "type": "INGREDIENT",
+      "text": "2 Zwiebeln, halbiert"
+    },
+    {
+      "type": "INGREDIENT",
+      "text": "2 Knoblauchzehen (optional)"
+    },
+    {
+      "type": "INGREDIENT",
+      "text": "40 g Olivenöl, zum Andünsten"
+    },
+    {
+      "type": "INGREDIENT",
+      "text": "200 g Weißwein"
+    },
+    {
+      "type": "INGREDIENT",
+      "text": "300 g Gemüsebrühe"
+    },
+    {
+      "type": "INGREDIENT",
+      "text": "2 Zitronen, ausgepresst"
+    },
+    {
+      "type": "INGREDIENT",
+      "text": "Zitronenthymian nach Belieben"
+    },
+    {
+      "type": "INGREDIENT",
+      "text": "40 g Olivenöl, zum Pürieren"
+    },
+    {
+      "type": "INGREDIENT",
+      "text": "getrocknete Tomaten zum Garnieren"
+    },
+    {
+      "type": "INGREDIENT",
+      "text": "Kapern zum Garnieren"
+    }
+  ],
+  "instructions": [
+    {
+      "type": "STEP",
+      "text": "2 Zwiebeln, halbiert in den Mixtopf geben und 3 Sek./Stufe 5 zerkleinern. Mit dem Spatel nach unten schieben.",
+      "annotations": [
+        {
+          "type": "INGREDIENT",
+          "data": {
+            "description": "2 Zwiebeln, halbiert"
+          },
+          "position": {
+            "offset": 0,
+            "length": 20
+          }
+        },
+        {
+          "type": "TTS",
+          "data": {
+            "speed": "5",
+            "time": 3
+          },
+          "position": {
+            "offset": 46,
+            "length": 14
+          }
+        }
+      ]
+    },
+    {
+      "type": "STEP",
+      "text": "40 g Olivenöl, zum Andünsten zugeben und 5 Min./120°C/Stufe 1 dünsten.",
+      "annotations": [
+        {
+          "type": "INGREDIENT",
+          "data": {
+            "description": "40 g Olivenöl, zum Andünsten"
+          },
+          "position": {
+            "offset": 0,
+            "length": 28
+          }
+        },
+        {
+          "type": "TTS",
+          "data": {
+            "speed": "1",
+            "time": 300,
+            "temperature": {
+              "value": "120",
+              "unit": "C"
+            }
+          },
+          "position": {
+            "offset": 41,
+            "length": 20
+          }
+        }
+      ]
+    },
+    {
+      "type": "STEP",
+      "text": "2 Knoblauchzehen (optional) bei laufendem Messer durch die Deckelöffnung fallen lassen: 3 Sek./Stufe 5. Ohne Knoblauch diesen und den nächsten Schritt überspringen.",
+      "annotations": [
+        {
+          "type": "INGREDIENT",
+          "data": {
+            "description": "2 Knoblauchzehen (optional)"
+          },
+          "position": {
+            "offset": 0,
+            "length": 27
+          }
+        },
+        {
+          "type": "TTS",
+          "data": {
+            "speed": "5",
+            "time": 3
+          },
+          "position": {
+            "offset": 88,
+            "length": 14
+          }
+        }
+      ]
+    },
+    {
+      "type": "STEP",
+      "text": "Knoblauch 1 Min./120°C/Stufe 1 dünsten.",
+      "annotations": [
+        {
+          "type": "TTS",
+          "data": {
+            "speed": "1",
+            "time": 60,
+            "temperature": {
+              "value": "120",
+              "unit": "C"
+            }
+          },
+          "position": {
+            "offset": 10,
+            "length": 20
+          }
+        }
+      ]
+    },
+    {
+      "type": "STEP",
+      "text": "300 g Fava-Linsen oder gelbe Linsen zugeben und 3 Min./120°C//Stufe 1 dünsten.",
+      "annotations": [
+        {
+          "type": "INGREDIENT",
+          "data": {
+            "description": "300 g Fava-Linsen oder gelbe Linsen"
+          },
+          "position": {
+            "offset": 0,
+            "length": 35
+          }
+        },
+        {
+          "type": "TTS",
+          "data": {
+            "speed": "1",
+            "direction": "CCW",
+            "time": 180,
+            "temperature": {
+              "value": "120",
+              "unit": "C"
+            }
+          },
+          "position": {
+            "offset": 48,
+            "length": 22
+          }
+        }
+      ]
+    },
+    {
+      "type": "STEP",
+      "text": "200 g Weißwein und 300 g Gemüsebrühe zugeben und 30 Min./100°C//Stufe 1 köcheln lassen, bis die Linsen weich sind.",
+      "annotations": [
+        {
+          "type": "INGREDIENT",
+          "data": {
+            "description": "200 g Weißwein"
+          },
+          "position": {
+            "offset": 0,
+            "length": 14
+          }
+        },
+        {
+          "type": "INGREDIENT",
+          "data": {
+            "description": "300 g Gemüsebrühe"
+          },
+          "position": {
+            "offset": 19,
+            "length": 17
+          }
+        },
+        {
+          "type": "TTS",
+          "data": {
+            "speed": "1",
+            "direction": "CCW",
+            "time": 1800,
+            "temperature": {
+              "value": "100",
+              "unit": "C"
+            }
+          },
+          "position": {
+            "offset": 49,
+            "length": 23
+          }
+        }
+      ]
+    },
+    {
+      "type": "STEP",
+      "text": "2 Zitronen, ausgepresst, Blättchen von Zitronenthymian nach Belieben und 40 g Olivenöl, zum Pürieren zugeben. Erst 10 Sek./Stufe 5, dann 20 Sek./Stufe 8 pürieren.",
+      "annotations": [
+        {
+          "type": "INGREDIENT",
+          "data": {
+            "description": "2 Zitronen, ausgepresst"
+          },
+          "position": {
+            "offset": 0,
+            "length": 23
+          }
+        },
+        {
+          "type": "INGREDIENT",
+          "data": {
+            "description": "Zitronenthymian nach Belieben"
+          },
+          "position": {
+            "offset": 39,
+            "length": 29
+          }
+        },
+        {
+          "type": "INGREDIENT",
+          "data": {
+            "description": "40 g Olivenöl, zum Pürieren"
+          },
+          "position": {
+            "offset": 73,
+            "length": 27
+          }
+        },
+        {
+          "type": "TTS",
+          "data": {
+            "speed": "5",
+            "time": 10
+          },
+          "position": {
+            "offset": 115,
+            "length": 15
+          }
+        },
+        {
+          "type": "TTS",
+          "data": {
+            "speed": "8",
+            "time": 20
+          },
+          "position": {
+            "offset": 137,
+            "length": 15
+          }
+        }
+      ]
+    },
+    {
+      "type": "STEP",
+      "text": "Warm oder kalt servieren, mit Kapern zum Garnieren und getrocknete Tomaten zum Garnieren garnieren.",
+      "annotations": [
+        {
+          "type": "INGREDIENT",
+          "data": {
+            "description": "Kapern zum Garnieren"
+          },
+          "position": {
+            "offset": 30,
+            "length": 20
+          }
+        },
+        {
+          "type": "INGREDIENT",
+          "data": {
+            "description": "getrocknete Tomaten zum Garnieren"
+          },
+          "position": {
+            "offset": 55,
+            "length": 33
+          }
+        }
+      ]
+    }
+  ]
+}
