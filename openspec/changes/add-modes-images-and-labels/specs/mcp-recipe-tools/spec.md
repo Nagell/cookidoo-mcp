@@ -90,3 +90,12 @@ Before upload, every image SHALL be cropped to a centred square (JPEG); when the
 #### Scenario: CC-BY image
 - **WHEN** `create_recipe` uses an image found with `find_image` under CC-BY
 - **THEN** the hints contain the credit line, even if Claude did not add it
+
+## MODIFIED Requirements
+
+### Requirement: Tool set
+The MCP server SHALL expose exactly `create_recipe`, `update_recipe`, `get_recipe`, `list_recipes`, `find_image` and `delete_recipe` over Streamable HTTP at `/mcp`.
+
+#### Scenario: Tool discovery
+- **WHEN** Claude lists tools
+- **THEN** it receives these tools with zod-derived JSON schemas and descriptions that explain: one setting or mode per action; ingredient chips must match an ingredient line exactly (optionally with shorter chip text); use reverse for stirring without chopping; the label convention of the configured language; do not retry `create_recipe` after an error but use `update_recipe` with the returned id, and after a timeout call `list_recipes` first; put the source and image credit into `hints`; for dishes with several parts, disambiguate repeated ingredients and name the part in the step text; confirm with the user before `delete_recipe`

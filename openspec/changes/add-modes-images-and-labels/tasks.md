@@ -1,7 +1,7 @@
 # Tasks: add-modes-images-and-labels
 
 ## 0. Order
-- [ ] 0.1 Archive `add-cookidoo-mcp-server` (after the README review) so its specs land in `openspec/specs/`; then turn this change's delete and tool-set requirements into MODIFIED requirements with `openspec-update-change` and rerun the plan check
+- [x] 0.1 Archive `add-cookidoo-mcp-server` (after the README review) so its specs land in `openspec/specs/`; then turn this change's delete and tool-set requirements into MODIFIED requirements with `openspec-update-change` and rerun the plan check
 
 ## 1. Labels and modes
 - [ ] 1.1 `src/labels.ts`: de and en tables (mode names, time units, setting words); select by `COOKIDOO_LOCALE`, German fallback with a startup warning; move v1's symbol words and warnings onto it
@@ -34,3 +34,8 @@
 - [ ] 5.1 From Claude: create a recipe using every mode, a short chip text and an image; check on cookidoo.de
 - [ ] 5.2 On the TM7: each mode starts with the right values; chips weigh correctly
 - [ ] 5.3 Bump `package.json` to 1.0.0 (the MCP server reports this version) and deploy
+
+## 6. Refactor and bug check
+- [ ] 6.1 Refactor: simplify the code touched by this change and v1 (duplicate helpers, long functions in tools.ts and recipe-builder.ts, naming); behaviour unchanged, all tests green
+- [ ] 6.2 Verify the change against its specs (`openspec-verify-change`)
+- [ ] 6.3 Open the PR and run the full review (`base:review-mr`), then fix the findings (`base:resolve-review`)

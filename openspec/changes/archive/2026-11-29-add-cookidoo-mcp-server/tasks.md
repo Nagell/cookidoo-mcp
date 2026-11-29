@@ -9,7 +9,7 @@
 
 ## 1. Capture missing Cookidoo formats (user-supervised browser session)
 - [x] 1.1 Mode annotation (set "Teig kneten" and "Anbraten" once in the web editor, capture XHR PATCH body) — follow-up input; cross-check with references §6
-- [ ] 1.2 Image upload flow (Cloudinary widget → what gets PATCHed) — moved to the image follow-up (the browser upload could not be driven from WSL; capture it there with a script)
+- [x] 1.2 Image upload flow (Cloudinary widget → what gets PATCHed) — moved to the image follow-up (the browser upload could not be driven from WSL; capture it there with a script)
 - [x] 1.3 Create one ingredient group and one step group in the editor; capture their `type` and shape — follow-up input
 - [x] 1.4 Check in the editor whether speeds above 6 are disabled at 140–160 °C, as at 120 °C
 - [x] 1.5 Fold the captured formats into the change with `openspec-update-change` (design facts; specs and tasks where 1.4 changes v1), then rerun the plan check
@@ -45,5 +45,5 @@
 - [x] 5.4 Leave test recipes for the user to delete manually
 
 ## 6. Publish
-- [ ] 6.1 README: what it does, example prompt, architecture sketch, step-by-step hosting (Vercel deploy button, Google OAuth client with redirect URI, env vars incl. how to generate `AUTH_SECRET`, adding the custom connector in Claude), security model (allowlist, no delete, stateless tokens, rotation), limitations (no modes/image/sections/rename yet), known weak spots (login needs a browser User-Agent to pass Cloudflare; if Vorwerk changes that, login breaks first), disclaimer (unofficial, not affiliated with Vorwerk/Thermomix, personal use, may break), credits/licenses of reference projects and vendored code
-- [ ] 6.2 `.env.example`, MIT `LICENSE`, `vercel.json` (region `fra1`, `outputDirectory: "public"` so only `public/` is served), `.vercelignore` (keeps `openspec/` and `.env*` out of uploads), `public/robots.txt`
+- [x] 6.1 README: what it does, example prompt, architecture sketch, step-by-step hosting (Vercel deploy button, Google OAuth client with redirect URI, env vars incl. how to generate `AUTH_SECRET`, adding the custom connector in Claude), security model (allowlist, no delete, stateless tokens, rotation), limitations (no modes/image/sections/rename yet), known weak spots (login needs a browser User-Agent to pass Cloudflare; if Vorwerk changes that, login breaks first), disclaimer (unofficial, not affiliated with Vorwerk/Thermomix, personal use, may break), credits/licenses of reference projects and vendored code
+- [x] 6.2 `.env.example`, MIT `LICENSE`, `vercel.json` (region `fra1`, `outputDirectory: "public"` so only `public/` is served), `.vercelignore` (keeps `openspec/` and `.env*` out of uploads), `public/robots.txt`
