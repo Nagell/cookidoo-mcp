@@ -1,0 +1,200 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CookidooError } from "../src/cookidoo.js";
+import { createRateLimiter, RateLimitError, registerTools } from "../src/tools.js";
+import { fakeStore } from "./fake-store.js";
+
+async function connect(store = fakeStore().store, checkRate: () => void = () => {}) {
+  const server = new McpServer({ name: "test", version: "0" });
+  registerTools(server, { store, checkRate });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: "test-client", version: "0" });
+  await Promise.all([server.connect(a), client.connect(b)]);
+  return client;
+}
+
+async function call(client: Client, name: string, args: Record<string, unknown>) {
+  const res = (await client.callTool({ name, arguments: args })) as { isError?: boolean; content: Array<{ type: string; text: string }> };
+  const text = res.content[0]?.text ?? "";
+  let body: Record<string, unknown> = {};
+  try {
+    body = JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    body = { raw: text };
+  }
+  return { isError: res.isError === true, body, text };
+}
+
+const recipe = {
+  name: "Zwiebelsuppe",
+  ingredients: ["2 Zwiebeln, halbiert", "500 g Wasser"],
+  steps: [
+    { parts: [{ ingredient: "2 Zwiebeln, halbiert" }, { text: " in den Mixtopf geben und " }, { setting: { time_s: 3, speed: "5", text: "3 Sek./Stufe 5" } }, { text: " zerkleinern." }] },
+    { parts: [{ ingredient: "500 g Wasser" }, { text: " zugeben und " }, { setting: { time_s: 600, temp: 100, speed: "1", reverse: true, text: "10 Min./100°C//Stufe 1" } }, { text: " garen." }] },
+  ],
+};
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("tool set", () => {
+  it("exposes exactly the four tools with TM7 guidance", async () => {
+    const client = await connect();
+    const { tools } = await client.listTools();
+    expect(tools.map((t) => t.name).sort()).toEqual(["create_recipe", "get_recipe", "list_recipes", "update_recipe"]);
+    const create = tools.find((t) => t.name === "create_recipe")!;
+    for (const phrase of ["One setting per action", "match an ingredient line exactly", "reverse for stirring", "", "Do not retry", "list_recipes", "source and image credit", "für die Glasur"]) {
+      expect(create.description).toContain(phrase);
+    }
+  });
+});
+
+describe("create_recipe", () => {
+  it("creates, fills in with TM7 and metadata, reads back and returns id, url and warnings", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    const res = await call(client, "create_recipe", { ...recipe, prep_time_s: 600, total_time_s: 1800, yield: { value: 2, unit: "portion" }, hints: ["Quelle: https://example.com", "Bild: CC BY 4.0"] });
+    expect(res.isError).toBe(false);
+    expect(res.body).toMatchObject({ id: "r1", url: "https://cookidoo.de/created-recipes/de-DE/r1", steps: 2, warnings: [] });
+    const patch = fake.calls.find((c) => c.op === "patch")!.fields!;
+    expect(patch).toMatchObject({
+      ingredients: recipe.ingredients,
+      tools: ["TM7"],
+      prepTime: 600,
+      cookTime: 1200,
+      totalTime: 1800,
+      yield: { value: 2, unitText: "portion" },
+      hints: "Quelle: https://example.com\nBild: CC BY 4.0",
+    });
+    expect(patch.steps?.[1]?.annotations[1]).toMatchObject({ type: "TTS", data: { time: 600, speed: "1", direction: "CCW", temperature: { value: "100", unit: "C" } } });
+    expect(fake.calls.map((c) => c.op)).toEqual(["create", "patch", "get"]);
+  });
+
+  it("validates before any Cookidoo call", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    const bad = await call(client, "create_recipe", { ...recipe, steps: [{ parts: [{ ingredient: "3 Zwiebeln" }] }] });
+    expect(bad.isError).toBe(true);
+    expect(bad.body.error).toContain("closest is");
+    const times = await call(client, "create_recipe", { ...recipe, prep_time_s: 900, total_time_s: 600 });
+    expect(times.body.error).toContain("must not exceed");
+    const half = await call(client, "create_recipe", { ...recipe, prep_time_s: 600 });
+    expect(half.body.error).toContain("sent together");
+    const varoma = await call(client, "create_recipe", { ...recipe, steps: [{ parts: [{ setting: { time_s: 60, temp: "varoma", speed: "1", text: "1 Min./Varoma/Stufe 1" } }] }] });
+    expect(varoma.body.error).toContain("Varoma is not supported yet");
+    expect(fake.calls).toEqual([]);
+  });
+
+  it("rejects a yield that is not a positive integer (schema)", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    expect((await call(client, "create_recipe", { ...recipe, yield: { value: 2, unit: "bowls" } })).isError).toBe(true);
+    for (const value of [0, -1, 2.5]) {
+      const res = await call(client, "create_recipe", { ...recipe, yield: { value } });
+      expect(res.isError).toBe(true);
+    }
+    expect(fake.calls).toEqual([]);
+  });
+
+  it("returns warnings for labels that do not mention the values", async () => {
+    const client = await connect();
+    const res = await call(client, "create_recipe", { ...recipe, steps: [{ parts: [{ setting: { time_s: 3, speed: "5", text: "kurz zerkleinern" } }] }] });
+    expect(res.isError).toBe(false);
+    expect(res.body.warnings).toHaveLength(2);
+  });
+
+  it("includes the created id and url when filling in fails", async () => {
+    const fake = fakeStore({ failPatch: new CookidooError("api", 422, "Cookidoo rejected the text: it has not passed text moderation", undefined, true) });
+    const client = await connect(fake.store);
+    const res = await call(client, "create_recipe", recipe);
+    expect(res.isError).toBe(true);
+    expect(res.body).toMatchObject({ id: "r1", url: "https://cookidoo.de/created-recipes/de-DE/r1" });
+    expect(String(res.body.error)).toContain("text moderation");
+  });
+});
+
+describe("update_recipe", () => {
+  async function withRecipe() {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    await call(client, "create_recipe", recipe);
+    fake.calls.length = 0;
+    return { fake, client };
+  }
+
+  it("replaces ingredients and steps together and returns the read-back recipe", async () => {
+    const { fake, client } = await withRecipe();
+    const res = await call(client, "update_recipe", { id: "r1", ingredients: recipe.ingredients, steps: recipe.steps.slice(0, 1) });
+    expect(res.isError).toBe(false);
+    expect((res.body.steps as unknown[]).length).toBe(1);
+    expect(fake.calls.map((c) => c.op)).toEqual(["patch", "get"]);
+  });
+
+  it("refuses steps without ingredients and ingredients without steps", async () => {
+    const { fake, client } = await withRecipe();
+    expect((await call(client, "update_recipe", { id: "r1", steps: recipe.steps })).body.error).toContain("sent together");
+    expect((await call(client, "update_recipe", { id: "r1", ingredients: recipe.ingredients })).body.error).toContain("sent together");
+    expect(fake.calls).toEqual([]);
+  });
+
+  it("patches metadata alone", async () => {
+    const { fake, client } = await withRecipe();
+    await call(client, "update_recipe", { id: "r1", hints: ["Quelle: x"], yield: { value: 6 } });
+    expect(fake.calls[0]?.fields).toEqual({ hints: "Quelle: x", yield: { value: 6, unitText: "portion" } });
+    await call(client, "update_recipe", { id: "r1", tools: ["TM7"] });
+    expect(fake.calls[2]?.fields).toEqual({ tools: ["TM7"] });
+  });
+
+  it("rejects a rename and an empty update", async () => {
+    const { fake, client } = await withRecipe();
+    expect((await call(client, "update_recipe", { id: "r1", name: "Neu" })).isError).toBe(true);
+    expect((await call(client, "update_recipe", { id: "r1" })).body.error).toContain("Nothing to update");
+    expect(fake.calls).toEqual([]);
+  });
+});
+
+describe("get_recipe and list_recipes", () => {
+  it("returns steps as parts that round-trip into update_recipe", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    await call(client, "create_recipe", { ...recipe, yield: { value: 2 } });
+    const got = await call(client, "get_recipe", { id: "r1" });
+    expect(got.body).toMatchObject({ name: "Zwiebelsuppe", ingredients: recipe.ingredients, steps: recipe.steps, tools: ["TM7"], yield: { value: 2, unit: "portion" } });
+    const again = await call(client, "update_recipe", { id: "r1", ingredients: got.body.ingredients, steps: got.body.steps });
+    expect(again.isError).toBe(false);
+  });
+
+  it("lists recipes with the recipe limit", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    await call(client, "create_recipe", recipe);
+    const res = await call(client, "list_recipes", {});
+    expect(res.body).toMatchObject({ count: 1, limit: 300, recipes: [{ id: "r1", name: "Zwiebelsuppe" }] });
+  });
+});
+
+describe("rate limit", () => {
+  it("allows 20 calls per user in 10 minutes, then asks to retry later", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const limit = createRateLimiter();
+    for (let i = 0; i < 20; i++) limit("me@example.com");
+    expect(() => limit("me@example.com")).toThrow(/Try again in \d+ seconds/);
+    expect(() => limit("partner@example.com")).not.toThrow();
+    vi.setSystemTime(Date.now() + 10 * 60_000 + 1);
+    expect(() => limit("me@example.com")).not.toThrow();
+  });
+
+  it("turns the limit into a tool error without calling Cookidoo", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store, () => {
+      throw new RateLimitError(42);
+    });
+    const res = await call(client, "list_recipes", {});
+    expect(res.isError).toBe(true);
+    expect(res.body.error).toContain("Try again in 42 seconds");
+    expect(fake.calls).toEqual([]);
+  });
+});

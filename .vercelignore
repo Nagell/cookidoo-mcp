@@ -1,0 +1,13 @@
+# Files Vercel does not upload. The deployment only needs api/, src/, public/
+# and the package, lock, tsconfig and vercel.json files.
+
+node_modules/
+
+# Secrets and local env files
+.env*
+
+# Planning docs, tests, README images and local tool state
+openspec/
+test/
+assets/
+.impeccable/

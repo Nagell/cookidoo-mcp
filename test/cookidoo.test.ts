@@ -1,0 +1,280 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CookidooClient, CookidooError, normalizeRecipe } from "../src/cookidoo.js";
+
+const CIAM = "https://ciam.prod.cookidoo.vorwerk-digital.com";
+const cfg = { email: "me@example.com", password: "s3cret-pass", country: "de", locale: "de-DE" };
+
+interface FakeOptions {
+  loginPageStatus?: number;
+  credentialsAccepted?: boolean;
+  expiresIn?: number;
+  refreshOk?: boolean;
+  rotateRefresh?: boolean;
+  api?: (req: Request, call: number) => Response;
+}
+
+// A fake CIAM + Cookidoo API. Counts calls per kind.
+function fakeCookidoo(opts: FakeOptions = {}) {
+  const calls = { discovery: 0, loginPage: 0, credentials: 0, codeGrant: 0, refresh: 0, api: 0 };
+  const refreshTokensSeen: string[] = [];
+  let state = "";
+  let refreshCounter = 0;
+
+  const tokenResponse = (refresh: string | undefined) =>
+    Response.json({ access_token: `access-${calls.codeGrant + calls.refresh}`, expires_in: opts.expiresIn ?? 43200, ...(refresh ? { refresh_token: refresh } : {}) });
+
+  const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    const req = new Request(input, init);
+    const url = new URL(req.url);
+    if (url.href === `${CIAM}/.well-known/openid-configuration`) {
+      calls.discovery++;
+      return Response.json({ authorization_endpoint: `${CIAM}/authz-srv/authz`, token_endpoint: `${CIAM}/token-srv/token` });
+    }
+    if (url.pathname === "/authz-srv/authz") {
+      state = url.searchParams.get("state") ?? "";
+      return new Response(null, { status: 302, headers: { Location: "https://eu.login.vorwerk.com/ciam/login", "Set-Cookie": "cidaas_sid=abc; Path=/" } });
+    }
+    if (url.href === "https://eu.login.vorwerk.com/ciam/login") {
+      calls.loginPage++;
+      const status = opts.loginPageStatus ?? 200;
+      return new Response(status === 200 ? '<form><input type="hidden" name="requestId" value="req-123"></form>' : "blocked", { status });
+    }
+    if (url.href === `${CIAM}/login-srv/login`) {
+      calls.credentials++;
+      if (opts.credentialsAccepted === false) return new Response("Login failed", { status: 200 });
+      return new Response(null, { status: 302, headers: { Location: `com.vorwerk.cookidoo://code-grant?code=code-1&state=${state}` } });
+    }
+    if (url.href === `${CIAM}/token-srv/token`) {
+      const form = new URLSearchParams(await req.text());
+      if (form.get("grant_type") === "authorization_code") {
+        calls.codeGrant++;
+        return tokenResponse("refresh-0");
+      }
+      calls.refresh++;
+      refreshTokensSeen.push(form.get("refresh_token") ?? "");
+      if (opts.refreshOk === false) return new Response("invalid_grant", { status: 400 });
+      refreshCounter++;
+      return tokenResponse(opts.rotateRefresh === false ? undefined : `refresh-${refreshCounter}`);
+    }
+    if (url.host === "cookidoo.de") {
+      calls.api++;
+      if (opts.api) return opts.api(req, calls.api);
+      return Response.json({ recipeId: "r1", recipeContent: { name: "Test" } });
+    }
+    throw new Error(`unexpected fetch ${url.href}`);
+  });
+
+  vi.stubGlobal("fetch", fetchMock);
+  return { calls, refreshTokensSeen, fetchMock };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("authentication", () => {
+  it("logs in once on first use and caches the token", async () => {
+    const fake = fakeCookidoo();
+    const client = new CookidooClient(cfg);
+    await client.getRecipe("r1");
+    await client.getRecipe("r1");
+    expect(fake.calls.codeGrant).toBe(1);
+    expect(fake.calls.api).toBe(2);
+    const apiCall = fake.fetchMock.mock.calls.find(([u]) => String(u).startsWith("https://cookidoo.de/"));
+    expect(new Headers(apiCall?.[1]?.headers).get("authorization")).toBe("Bearer access-1");
+  });
+
+  it("refreshes once on 401 and retries the call once", async () => {
+    const fake = fakeCookidoo({ api: (_req, n) => (n === 1 ? new Response("expired", { status: 401 }) : Response.json({ recipeId: "r1" })) });
+    const recipe = await new CookidooClient(cfg).getRecipe("r1");
+    expect(recipe.id).toBe("r1");
+    expect(fake.calls.refresh).toBe(1);
+    expect(fake.calls.api).toBe(2);
+  });
+
+  it("falls back to one full login when the refresh is rejected", async () => {
+    const fake = fakeCookidoo({ refreshOk: false, api: (_req, n) => (n === 1 ? new Response("expired", { status: 401 }) : Response.json({ recipeId: "r1" })) });
+    await new CookidooClient(cfg).getRecipe("r1");
+    expect(fake.calls.refresh).toBe(1);
+    expect(fake.calls.codeGrant).toBe(2);
+    expect(fake.calls.api).toBe(2);
+  });
+
+  it("refreshes before the call when the token is about to expire", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const fake = fakeCookidoo();
+    const client = new CookidooClient(cfg);
+    await client.getRecipe("r1");
+    vi.setSystemTime(Date.now() + 43200_000 - 30_000);
+    await client.getRecipe("r1");
+    expect(fake.calls.refresh).toBe(1);
+    expect(fake.calls.api).toBe(2);
+  });
+
+  it("shares one refresh between concurrent calls", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const fake = fakeCookidoo();
+    const client = new CookidooClient(cfg);
+    await client.getRecipe("r1");
+    vi.setSystemTime(Date.now() + 43200_000);
+    await Promise.all([client.getRecipe("r1"), client.getRecipe("r1"), client.listRecipes()]);
+    expect(fake.calls.refresh).toBe(1);
+  });
+
+  it("uses a rotated refresh token and keeps the old one when none is returned", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const rotating = fakeCookidoo();
+    const client = new CookidooClient(cfg);
+    await client.getRecipe("r1");
+    for (let i = 0; i < 2; i++) {
+      vi.setSystemTime(Date.now() + 43200_000);
+      await client.getRecipe("r1");
+    }
+    expect(rotating.refreshTokensSeen).toEqual(["refresh-0", "refresh-1"]);
+
+    vi.unstubAllGlobals();
+    const fixed = fakeCookidoo({ rotateRefresh: false });
+    const client2 = new CookidooClient(cfg);
+    await client2.getRecipe("r1");
+    for (let i = 0; i < 2; i++) {
+      vi.setSystemTime(Date.now() + 43200_000);
+      await client2.getRecipe("r1");
+    }
+    expect(fixed.refreshTokensSeen).toEqual(["refresh-0", "refresh-0"]);
+  });
+
+  it("reports a blocked login page with its stage, without retrying or logging the password", async () => {
+    const logs = vi.spyOn(console, "log");
+    const errors = vi.spyOn(console, "error");
+    const fake = fakeCookidoo({ loginPageStatus: 403 });
+    const err = await new CookidooClient(cfg).getRecipe("r1").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(CookidooError);
+    expect(err).toMatchObject({ stage: "login-page", status: 403 });
+    expect(fake.calls.loginPage).toBe(1);
+    expect(fake.calls.credentials).toBe(0);
+    expect(fake.calls.api).toBe(0);
+    const logged = [...logs.mock.calls, ...errors.mock.calls].flat().map(String).join(" ");
+    expect(logged).not.toContain(cfg.password);
+    expect(String((err as Error).message)).not.toContain(cfg.password);
+  });
+
+  it("reports rejected credentials at the credentials stage", async () => {
+    const fake = fakeCookidoo({ credentialsAccepted: false });
+    const err = await new CookidooClient(cfg).getRecipe("r1").catch((e: unknown) => e);
+    expect(err).toMatchObject({ stage: "credentials" });
+    expect(fake.calls.credentials).toBe(1);
+    expect(fake.calls.codeGrant).toBe(0);
+  });
+
+  it("refuses a login redirect to an unexpected host", async () => {
+    fakeCookidoo();
+    const original = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input).includes("/authz-srv/authz")) return new Response(null, { status: 302, headers: { Location: "https://evil.example/login" } });
+      return original(input, init);
+    });
+    const err = await new CookidooClient(cfg).getRecipe("r1").catch((e: unknown) => e);
+    expect(err).toMatchObject({ stage: "login-page" });
+  });
+});
+
+describe("recipe operations", () => {
+  it("creates, patches with the API field names, and lists", async () => {
+    const bodies: Array<{ method: string; path: string; body: unknown }> = [];
+    fakeCookidoo({
+      api: (req) => {
+        const path = new URL(req.url).pathname;
+        void req.text().then((t) => bodies.push({ method: req.method, path, body: t ? JSON.parse(t) : undefined }));
+        if (req.method === "POST") return Response.json({ recipeId: "new-1" });
+        if (req.method === "GET") return Response.json({ meta: { recipeLimit: 300 }, items: [{ recipeId: "a", modifiedAt: "2026-11-29T00:00:00Z", recipeContent: { name: "Fava" } }] });
+        return new Response(null, { status: 204 });
+      },
+    });
+    const client = new CookidooClient(cfg);
+    expect(await client.createRecipe("Fava")).toBe("new-1");
+    await client.patchRecipe("new-1", {
+      ingredients: ["2 Zwiebeln"],
+      steps: [{ text: "2 Zwiebeln schneiden", annotations: [{ type: "INGREDIENT", data: { description: "2 Zwiebeln" }, position: { offset: 0, length: 10 } }] }],
+      tools: ["TM7"],
+      yield: { value: 4, unitText: "portion" },
+    });
+    const list = await client.listRecipes();
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(bodies[0]).toMatchObject({ method: "POST", path: "/created-recipes/de-DE", body: { recipeName: "Fava" } });
+    expect(bodies[1]).toMatchObject({
+      method: "PATCH",
+      path: "/created-recipes/de-DE/new-1",
+      body: {
+        ingredients: [{ type: "INGREDIENT", text: "2 Zwiebeln" }],
+        instructions: [{ type: "STEP", text: "2 Zwiebeln schneiden" }],
+        tools: ["TM7"],
+        yield: { value: 4, unitText: "portion" },
+      },
+    });
+    expect(list).toEqual({ limit: 300, items: [{ id: "a", name: "Fava", modifiedAt: "2026-11-29T00:00:00Z", url: "https://cookidoo.de/created-recipes/de-DE/a" }] });
+  });
+
+  it("sends reads with the full-view Accept header", async () => {
+    const fake = fakeCookidoo();
+    await new CookidooClient(cfg).getRecipe("r1");
+    const apiCall = fake.fetchMock.mock.calls.find(([u]) => String(u).startsWith("https://cookidoo.de/"));
+    expect(new Headers(apiCall?.[1]?.headers).get("accept")).toBe("application/vnd.vorwerk.customer-recipe.full+json");
+  });
+
+  it("marks text-moderation rejections", async () => {
+    fakeCookidoo({ api: () => Response.json({ message: "Submission failed, the content has not passed text moderation" }, { status: 422 }) });
+    const err = await new CookidooClient(cfg).patchRecipe("r1", { hints: "x" }).catch((e: unknown) => e);
+    expect(err).toMatchObject({ moderated: true, status: 422 });
+    expect((err as Error).message).toContain("text moderation");
+  });
+
+  it("has no delete operation", () => {
+    const names = Object.getOwnPropertyNames(CookidooClient.prototype);
+    expect(names.some((n) => /delete|remove/i.test(n))).toBe(false);
+  });
+});
+
+describe("normalizeRecipe", () => {
+  it("reads the full view and turns chip descriptions into strings", () => {
+    const recipe = normalizeRecipe(
+      {
+        recipeId: "r1",
+        recipeContent: {
+          name: "Fava",
+          ingredients: [{ type: "INGREDIENT", text: "2 Zwiebeln, halbiert" }],
+          instructions: [
+            {
+              type: "STEP",
+              text: "2 Zwiebeln, halbiert in den Mixtopf geben und 3 Sek./Stufe 5 zerkleinern.",
+              annotations: [
+                { type: "INGREDIENT", data: { description: { text: "2 Zwiebeln, halbiert", annotations: [] } }, position: { offset: 0, length: 20 } },
+                { type: "TTS", data: { time: 3, speed: "5" }, position: { offset: 46, length: 14 } },
+              ],
+            },
+          ],
+          tools: ["TM7"],
+          yield: { value: 4, unitText: "portion" },
+          prepTime: 600,
+          totalTime: 1800,
+          hints: "Quelle: x",
+        },
+      },
+      "r1",
+    );
+    expect(recipe.hasAnnotations).toBe(true);
+    expect(recipe.ingredients).toEqual(["2 Zwiebeln, halbiert"]);
+    expect(recipe.steps[0]?.annotations[0]).toEqual({ type: "INGREDIENT", data: { description: "2 Zwiebeln, halbiert" }, position: { offset: 0, length: 20 } });
+    expect(recipe).toMatchObject({ tools: ["TM7"], yield: { value: 4, unitText: "portion" }, prepTime: 600, totalTime: 1800, hints: "Quelle: x" });
+  });
+
+  it("reads the flattened website shape without annotations", () => {
+    const recipe = normalizeRecipe(
+      { recipeId: "r2", recipeContent: { name: "Alt", recipeIngredient: ["300 g Linsen"], recipeInstructions: ["Linsen kochen."], tool: ["TM6"], recipeYield: { value: 2, unitText: "portion" } } },
+      "r2",
+    );
+    expect(recipe).toMatchObject({ ingredients: ["300 g Linsen"], steps: [{ text: "Linsen kochen.", annotations: [] }], tools: ["TM6"], yield: { value: 2 }, hasAnnotations: false });
+  });
+});

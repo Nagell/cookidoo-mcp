@@ -1,0 +1,292 @@
+// The four MCP tools. All validation happens before any Cookidoo call.
+
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import { CookidooError, type CookidooClient, type PatchFields, type Recipe, type RecipeStep } from "./cookidoo.js";
+import { buildSteps, ValidationError, type StepInput, type StepPart } from "./recipe-builder.js";
+
+export type RecipeStore = Pick<CookidooClient, "createRecipe" | "patchRecipe" | "getRecipe" | "listRecipes" | "recipeUrl">;
+
+export interface ToolContext {
+  store: RecipeStore;
+  // Throws when the caller is over the rate limit.
+  checkRate: () => void;
+}
+
+const GUIDE = `TM7 conventions:
+- One setting per action. Write the label text yourself; the server attaches the setting to that text. German labels follow the editor: "3 Sek./Stufe 5", "5 Min./120°C/Stufe 1".
+- Reverse and soft stirring are set with "reverse": true and "speed": "soft"; those fields drive the machine. The server then fills in the Thermomix symbols in the label: write "15 Min./100°C/Linkslauf/Stufe 1" (English: "reverse") or leave it out; for soft write "Stufe soft" ("speed soft", "sanft") or leave it out. A label that says reverse or soft without the matching field returns a warning. Stored as "15 Min./100°C//Stufe 1" and "…/Stufe ".
+- Use reverse for stirring without chopping.
+- Ingredient chips must match an ingredient line exactly ("2 Zwiebeln, halbiert").
+- Keep steps short: one cooking action (setting) per step. Adding ingredients and then one action ("… in den Mixtopf geben und 3 Sek./Stufe 5 zerkleinern") is fine; put the next action (e.g. cooking after mixing) in its own step. More than one action per step returns a warning.
+- Dishes with several parts: disambiguate repeated ingredients ("100 g Butter, für den Teig" / "50 g Butter, für die Glasur") and name the part in the step text ("Für die Glasur: …").
+- Put the source and image credit into hints.
+- Temperatures: 37, 40–120 in 5° steps, 98. Speeds: "soft", 0.5–10 in 0.5 steps; above 6 only without heat. Varoma, Anbraten (140–160 °C) and other modes are not supported yet.`;
+
+const setting = z
+  .object({
+    time_s: z.number().int().positive().describe("Duration in seconds"),
+    temp: z.union([z.number(), z.string()]).optional().describe("Temperature in °C; omit for no heat"),
+    speed: z.string().describe('"soft" or "0.5" … "10"'),
+    reverse: z.boolean().optional().describe("Reverse rotation (stir without chopping)"),
+    text: z.string().describe('Label shown in the step, e.g. "3 Sek./Stufe 5"'),
+  })
+  .strict();
+
+const part = z.union([
+  z.object({ text: z.string() }).strict(),
+  z.object({ ingredient: z.string().describe("Exact ingredient line") }).strict(),
+  z.object({ setting }).strict(),
+]);
+
+const step = z.object({ parts: z.array(part).min(1) }).strict();
+
+const metadata = {
+  prep_time_s: z.number().int().nonnegative().optional().describe("Preparation time in seconds; send together with total_time_s"),
+  total_time_s: z.number().int().nonnegative().optional().describe("Total time in seconds; send together with prep_time_s"),
+  yield: z
+    .object({
+      value: z.number().int().positive(),
+      // Units the Cookidoo editor offers (Flasche, Tasse, Glas, Gramm, Becher, Liter, Unze, Portion, Stück, Scheibe).
+      unit: z.enum(["bottle", "cup", "glass", "gram", "jar", "litre", "ounce", "portion", "piece", "slice"]).default("portion"),
+    })
+    .strict()
+    .optional()
+    .describe('Servings, e.g. {"value": 4, "unit": "portion"}'),
+  hints: z.array(z.string()).optional().describe("Tips; put the source and image credit here"),
+};
+
+const createSchema = z
+  .object({
+    name: z.string().min(1),
+    ingredients: z.array(z.string().min(1)).min(1),
+    steps: z.array(step).min(1),
+    ...metadata,
+  })
+  .strict();
+
+const updateSchema = z
+  .object({
+    id: z.string().min(1),
+    ingredients: z.array(z.string().min(1)).min(1).optional().describe("Send together with steps"),
+    steps: z.array(step).min(1).optional().describe("Send together with ingredients"),
+    tools: z.array(z.string()).min(1).optional(),
+    ...metadata,
+  })
+  .strict();
+
+type Metadata = Pick<z.infer<typeof createSchema>, "prep_time_s" | "total_time_s" | "yield" | "hints">;
+
+function metadataFields(m: Metadata): PatchFields {
+  const fields: PatchFields = {};
+  if ((m.prep_time_s === undefined) !== (m.total_time_s === undefined)) throw new ValidationError("prep_time_s and total_time_s must be sent together");
+  if (m.prep_time_s !== undefined && m.total_time_s !== undefined) {
+    if (m.prep_time_s > m.total_time_s) throw new ValidationError("prep_time_s must not exceed total_time_s");
+    fields.prepTime = m.prep_time_s;
+    fields.cookTime = m.total_time_s - m.prep_time_s;
+    fields.totalTime = m.total_time_s;
+  }
+  if (m.yield) fields.yield = { value: m.yield.value, unitText: m.yield.unit };
+  if (m.hints) fields.hints = m.hints.join("\n");
+  return fields;
+}
+
+// Inverse of buildSteps, so Claude can read a recipe and send it back edited.
+export function stepToParts(step: RecipeStep): { parts: StepPart[]; other_annotations?: unknown[] } {
+  const parts: StepPart[] = [];
+  const other: unknown[] = [];
+  let cursor = 0;
+  for (const a of [...step.annotations].sort((x, y) => x.position.offset - y.position.offset)) {
+    const { offset, length } = a.position;
+    if (offset < cursor || (a.type !== "INGREDIENT" && a.type !== "TTS")) {
+      other.push(a);
+      continue;
+    }
+    if (offset > cursor) parts.push({ text: step.text.slice(cursor, offset) });
+    const covered = step.text.slice(offset, offset + length);
+    if (a.type === "INGREDIENT") {
+      parts.push({ ingredient: String(a.data.description ?? covered) });
+    } else {
+      const temperature = a.data.temperature as { value?: unknown } | undefined;
+      const temp = temperature?.value === undefined ? undefined : Number(temperature.value);
+      parts.push({
+        setting: {
+          time_s: Number(a.data.time),
+          speed: String(a.data.speed),
+          ...(temp !== undefined && Number.isFinite(temp) ? { temp } : {}),
+          ...(a.data.direction === "CCW" ? { reverse: true } : {}),
+          text: covered,
+        },
+      });
+    }
+    cursor = offset + length;
+  }
+  if (cursor < step.text.length) parts.push({ text: step.text.slice(cursor) });
+  return other.length ? { parts, other_annotations: other } : { parts };
+}
+
+function presentRecipe(recipe: Recipe, url: string) {
+  return {
+    id: recipe.id,
+    url,
+    name: recipe.name,
+    ingredients: recipe.ingredients,
+    steps: recipe.hasAnnotations ? recipe.steps.map(stepToParts) : recipe.steps.map((s) => ({ parts: [{ text: s.text }] })),
+    ...(recipe.hasAnnotations ? {} : { note: "Cookidoo returned plain step text without settings or chips." }),
+    tools: recipe.tools,
+    prep_time_s: recipe.prepTime,
+    total_time_s: recipe.totalTime,
+    yield: recipe.yield ? { value: recipe.yield.value, unit: recipe.yield.unitText } : undefined,
+    hints: recipe.hints ? recipe.hints.split("\n") : undefined,
+  };
+}
+
+function ok(value: unknown) {
+  return { content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }] };
+}
+
+function fail(message: string, extra: Record<string, unknown> = {}) {
+  return { isError: true, content: [{ type: "text" as const, text: JSON.stringify({ error: message, ...extra }, null, 2) }] };
+}
+
+function describeError(e: unknown): string {
+  if (e instanceof ValidationError) return e.message;
+  if (e instanceof CookidooError) {
+    if (e.moderated) return e.message;
+    return e.stage === "api" ? `Cookidoo request failed (${e.status}): ${e.message}` : `Cookidoo login failed at stage "${e.stage}" (${e.status}): ${e.message}`;
+  }
+  if (e instanceof RateLimitError) return e.message;
+  return "Unexpected error";
+}
+
+export class RateLimitError extends Error {
+  constructor(retryAfterSeconds: number) {
+    super(`Too many tool calls. Try again in ${retryAfterSeconds} seconds.`);
+    this.name = "RateLimitError";
+  }
+}
+
+export function registerTools(server: McpServer, ctx: ToolContext): void {
+  const { store } = ctx;
+
+  server.registerTool(
+    "create_recipe",
+    {
+      title: "Create a Thermomix TM7 recipe",
+      description: `Create a Created Recipe in the user's Cookidoo account for the TM7, with guided-cooking settings and ingredient chips. Returns id, url and warnings. Do not retry after an error: if the error contains an id, fix it with update_recipe; after a timeout, call list_recipes first to see whether the recipe already exists.\n\n${GUIDE}`,
+      inputSchema: createSchema,
+    },
+    async (input) => {
+      let built;
+      let meta: PatchFields;
+      try {
+        ctx.checkRate();
+        meta = metadataFields(input);
+        built = buildSteps(input.steps as StepInput[], input.ingredients);
+      } catch (e) {
+        return fail(describeError(e));
+      }
+      let id: string;
+      try {
+        id = await store.createRecipe(input.name);
+      } catch (e) {
+        return fail(describeError(e));
+      }
+      const url = store.recipeUrl(id);
+      try {
+        await store.patchRecipe(id, { ingredients: input.ingredients, steps: built.steps, tools: ["TM7"], ...meta });
+        const recipe = await store.getRecipe(id);
+        const warnings = [...built.warnings];
+        if (recipe.steps.length !== built.steps.length) warnings.push(`Sent ${built.steps.length} steps but read back ${recipe.steps.length}`);
+        return ok({ id, url, steps: recipe.steps.length, warnings });
+      } catch (e) {
+        return fail(`${describeError(e)}. The recipe was created but not filled in; fix it with update_recipe or delete it on the website.`, { id, url });
+      }
+    },
+  );
+
+  server.registerTool(
+    "update_recipe",
+    {
+      title: "Update a Thermomix recipe",
+      description: `Replace content of an existing Created Recipe. Ingredients and steps must be sent together. Tools, times (prep_time_s with total_time_s), yield and hints can be sent alone. The recipe cannot be renamed.\n\n${GUIDE}`,
+      inputSchema: updateSchema,
+    },
+    async (input) => {
+      let fields: PatchFields;
+      let warnings: string[] = [];
+      try {
+        ctx.checkRate();
+        if ((input.ingredients === undefined) !== (input.steps === undefined)) throw new ValidationError("ingredients and steps must be sent together");
+        fields = metadataFields(input);
+        if (input.ingredients && input.steps) {
+          const built = buildSteps(input.steps as StepInput[], input.ingredients);
+          fields.ingredients = input.ingredients;
+          fields.steps = built.steps;
+          warnings = built.warnings;
+        }
+        if (input.tools) fields.tools = input.tools;
+        if (Object.keys(fields).length === 0) throw new ValidationError("Nothing to update");
+      } catch (e) {
+        return fail(describeError(e));
+      }
+      try {
+        await store.patchRecipe(input.id, fields);
+        const recipe = await store.getRecipe(input.id);
+        return ok({ ...presentRecipe(recipe, store.recipeUrl(input.id)), warnings });
+      } catch (e) {
+        return fail(describeError(e), { id: input.id });
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_recipe",
+    {
+      title: "Read a Thermomix recipe",
+      description: "Read one Created Recipe: name, ingredients, steps as parts (text, ingredient chips, settings), tools, times, yield and hints. The steps can be edited and sent back with update_recipe.",
+      inputSchema: z.object({ id: z.string().min(1) }).strict(),
+    },
+    async ({ id }) => {
+      try {
+        ctx.checkRate();
+        return ok(presentRecipe(await store.getRecipe(id), store.recipeUrl(id)));
+      } catch (e) {
+        return fail(describeError(e), { id });
+      }
+    },
+  );
+
+  server.registerTool(
+    "list_recipes",
+    {
+      title: "List Thermomix recipes",
+      description: "List the user's Created Recipes (id, name, last change, url) and the account's recipe limit.",
+      inputSchema: z.object({}).strict(),
+    },
+    async () => {
+      try {
+        ctx.checkRate();
+        const { items, limit } = await store.listRecipes();
+        return ok({ count: items.length, limit, recipes: items });
+      } catch (e) {
+        return fail(describeError(e));
+      }
+    },
+  );
+}
+
+// Best-effort, per instance: at most `max` calls per user within `windowMs`.
+export function createRateLimiter(max = 20, windowMs = 10 * 60_000) {
+  const calls = new Map<string, number[]>();
+  return (user: string) => {
+    const now = Date.now();
+    const recent = (calls.get(user) ?? []).filter((t) => now - t < windowMs);
+    if (recent.length >= max) {
+      calls.set(user, recent);
+      throw new RateLimitError(Math.ceil((windowMs - (now - recent[0]!)) / 1000));
+    }
+    recent.push(now);
+    calls.set(user, recent);
+  };
+}
