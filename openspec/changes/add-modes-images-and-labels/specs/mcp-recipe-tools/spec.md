@@ -9,6 +9,10 @@ A step part MAY be `{mode: {name, …values}}` for `dough`, `turbo`, `browning`,
 - **WHEN** a part is `{mode: {name: "steaming", time_s: 720, speed: "3", accessory: "varoma"}}` with locale de-DE
 - **THEN** the step text contains `Dampfgaren /12 Min.` and the annotation is `{type: "MODE", name: "steaming", data: {time: 720, speed: "3", direction: "CW", accessory: "Varoma"}}`
 
+#### Scenario: Steaming defaults to the Varoma
+- **WHEN** a steaming mode part has no `accessory`
+- **THEN** the annotation uses `accessory: "Varoma"`
+
 #### Scenario: Browning
 - **WHEN** a part is `{mode: {name: "browning", time_s: 600, temp: 160, power: "intense"}}`
 - **THEN** the label is `Anbraten ` and data is `{time: 600, temperature: {value: "160", unit: "C"}, power: "Intense"}`
@@ -45,7 +49,7 @@ The server SHALL format mode labels and recognise setting-label words from a tab
 
 #### Scenario: English mode label
 - **WHEN** the locale is `en-GB` and a part is `{mode: {name: "steaming", time_s: 720, speed: "3", accessory: "varoma"}}`
-- **THEN** the label uses the English table (e.g. `Steaming /12 min`)
+- **THEN** the label is exactly what the web editor writes for that mode in English (captured from the editor's English UI)
 
 ### Requirement: Recipe image
 `create_recipe` and `update_recipe` SHALL accept an optional `image` (https URL or base64 data, JPEG/PNG, at most 10 MB), upload it through Cookidoo's signed upload, and set it on the recipe.
@@ -74,7 +78,11 @@ The server SHALL expose `delete_recipe(id, confirm_name)`, annotated as destruct
 - **THEN** `delete_recipe` carries `destructiveHint: true`, and its description says to confirm with the user before calling it
 
 ### Requirement: Image search with open licenses
-The server SHALL expose `find_image(query)` that searches Openverse and returns up to 5 candidates with image URL, license, license URL, author and source page, limited to licenses that allow reuse (CC0, PDM, CC-BY, CC-BY-SA).
+The server SHALL expose `find_image(query, allow_nc?)` that searches Openverse and returns up to 5 candidates with image URL, license, license URL, author and source page, limited to CC0, PDM, CC-BY and CC-BY-SA; with `allow_nc: true` it also returns CC-BY-NC and CC-BY-NC-SA. The tool description tells Claude to pick the best candidate itself and name it with its credit.
+
+#### Scenario: Non-commercial only on request
+- **WHEN** `find_image` is called without `allow_nc`
+- **THEN** no candidate has an NC license; with `allow_nc: true`, NC candidates may appear and their credit names the license
 
 #### Scenario: Candidates
 - **WHEN** Claude calls `find_image("Fava Santorini")`

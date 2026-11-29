@@ -23,7 +23,7 @@ One table in `src/modes.ts`, one entry per mode: editor name per language, symbo
 - Labels follow the captured editor output exactly (e.g. `Anbraten ` carries no time/temperature).
 
 ### D2. Label language table
-`src/labels.ts` holds per-language strings: mode names, time units (`Min.`/`Sek.`/`Std.` vs `min`/`sec`/`h`), and the setting words used by v1's symbol fill-in and warnings (`Stufe`/`speed`, `Linkslauf`/`reverse`, `sanft`/`gentle`). Chosen once at startup from `COOKIDOO_LOCALE`. The English mode names are an assumption until checked on an English Cookidoo account (en-GB); mark them as unverified in the table.
+`src/labels.ts` holds per-language strings captured from the web editor (German as verified; English by switching the editor language at the bottom of the page and saving each mode once): mode names, time units (`Min.`/`Sek.`/`Std.` vs `min`/`sec`/`h`), and the setting words used by v1's symbol fill-in and warnings (`Stufe`/`speed`, `Linkslauf`/`reverse`, `sanft`/`gentle`). Chosen once at startup from `COOKIDOO_LOCALE`. Both tables are verified from editor saves.
 
 ### D3. Step parts
 `StepPart` gains `{ mode: ModeInput }`; the ingredient part gains optional `text`. `buildSteps` validates and formats via the table; `stepToParts` decodes `MODE` annotations of known names back into mode parts (unknown names are kept under `other_annotations`). The one-action-per-step warning counts modes as actions.
@@ -32,7 +32,7 @@ One table in `src/modes.ts`, one entry per mode: editor name per language, symbo
 Flow from `miaucl/cookidoo-api` (`upload_custom_recipe_image`): GET signature from `created-recipes/<lang>/image/signature`, POST multipart to `https://api-eu.cloudinary.com/v1_1/vorwerk-users-gc/image/upload` with `api_key`, `upload_preset=prod-customer-recipe-signed`, timestamp and signature, then PATCH `image` with the returned path and `isImageOwnedByUser: true`. Verify once with a throwaway recipe (script with a local file; the WSL browser cannot drive the Cloudinary widget). Input: https URL (fetched server-side, size and type checked) or base64. Upload failure after create becomes a warning, not an error.
 
 ### D4b. Image search, square crop, attribution
-- `find_image(query)`: `GET https://api.openverse.org/v1/images/?q=<query>&license=cc0,pdm,by,by-sa&page_size=5` (anonymous access, low rate limit is fine for personal use). Return url, license, license_url, creator, foreign_landing_url, title.
+- `find_image(query, allow_nc?)`: `GET https://api.openverse.org/v1/images/?q=<query>&license=cc0,pdm,by,by-sa[,by-nc,by-nc-sa]&page_size=5` (anonymous access, low rate limit is fine for personal use). Return url, license, license_url, creator, foreign_landing_url, title.
 - `image` input accepts an https URL, base64, or a `find_image` result (`{url, license, creator, …}`); when the result carries a license needing credit, the credit line is added to the hints.
 - Safe download: https only; resolve the host and refuse private, loopback and link-local addresses; no redirects to another host; 10 s timeout; stop reading past 10 MB; content type must be JPEG, PNG or WebP.
 - Crop with `sharp`: centred square of the shorter side, JPEG quality 85, max 2000 px.
@@ -51,6 +51,5 @@ Only if logs show Cloudflare blocking logins: store tokens in Vercel KV keyed by
 - API ranges: they accept values the editor never offers; the TM7 behaviour for those is unknown.
 
 ## Risks
-- English labels unverified → keep German as default; mark English as best effort.
 - The image flow may have changed since the library's version → the verification step comes first.
 - Mode values outside the captured ones (e.g. dough maximum time) → keep checks to what was observed; extend when seen.

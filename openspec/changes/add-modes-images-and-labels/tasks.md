@@ -4,9 +4,10 @@
 - [x] 0.1 Archive `add-cookidoo-mcp-server` (after the README review) so its specs land in `openspec/specs/`; then turn this change's delete and tool-set requirements into MODIFIED requirements with `openspec-update-change` and rerun the plan check
 
 ## 1. Labels and modes
+- [ ] 1.0 Capture the English editor labels: switch the editor language, save each mode and a few manual settings once, record label text and units in design.md
 - [ ] 1.1 `src/labels.ts`: de and en tables (mode names, time units, setting words); select by `COOKIDOO_LOCALE`, German fallback with a startup warning; move v1's symbol words and warnings onto it
 - [x] 1.2 Check the editor's mixed-time label once (e.g. 90 s) and fix the time formatter
-- [ ] 1.3 `src/modes.ts`: the seven modes per design D1 (ranges, `data` mapping, label template)
+- [ ] 1.3 `src/modes.ts`: the seven modes per design D1 (ranges, `data` mapping, label template; steaming accessory defaults to varoma; mode times may be fractional, e.g. Turbo 0.5 s, so the whole-seconds rule stays for manual settings only)
 - [ ] 1.4 `buildSteps`: mode parts and chip `text`; one-action warning counts modes
 - [ ] 1.5 `stepToParts`: decode known `MODE` annotations and chip text back into parts
 - [ ] 1.6 Tests: each mode's label and `data` match the captured examples (references §9), each range rejection, unknown mode, chip text, round trip, English table
@@ -15,7 +16,7 @@
 - [ ] 2.1 Verify the signed upload flow with a throwaway recipe and a local file; record request/response shapes in references
 - [ ] 2.2 `cookidoo.ts`: `uploadImage(bytes)` with stage-named errors; add `image` and `isImageOwnedByUser` to `PatchFields`/`toPatchBody`; tests with mocked fetch
 - [ ] 2.3 Tools: optional `image` (https URL, base64 or a `find_image` result); safe download per design D4b; failure after create becomes a warning
-- [ ] 2.4 `find_image(query)` via Openverse (reusable licenses only); tests with mocked fetch
+- [ ] 2.4 `find_image(query, allow_nc?)` via Openverse (CC0/PDM/BY/BY-SA, NC only with allow_nc); tests with mocked fetch
 - [ ] 2.5 Square crop with `sharp` before every upload; credit line appended to hints for licenses that need it; tests
 
 ## 2a. Delete
@@ -23,8 +24,8 @@
 - [ ] 2a.2 `delete_recipe(id, confirm_name)` tool with `destructiveHint`; tests: match deletes, mismatch deletes nothing and shows the real name
 
 ## 3. Tools and docs
-- [ ] 3.1 Zod schemas and tool descriptions for modes, chip text, image, find_image, delete_recipe; read `COOKIDOO_LOCALE` once in config and pass the label table to the builder
-- [ ] 3.2 README: modes, image, languages; remove them from the limitations
+- [ ] 3.1 Zod schemas and tool descriptions for modes, chip text, image, find_image, delete_recipe; update the tool-set test from four to six tools; read `COOKIDOO_LOCALE` once in config and pass the label table to the builder
+- [ ] 3.2 README: modes, image, image search, languages, delete; update limitations, roadmap and the security model ("No delete tool" becomes delete with name confirmation)
 
 ## 4. Investigation and conditional work
 - [ ] 4.1 Slow Cooking / TM7-only modes: time-boxed search for a verified annotation name; report, ship nothing unverified

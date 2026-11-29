@@ -10,9 +10,9 @@ v1 (`add-cookidoo-mcp-server`) writes manual settings and ingredient chips and w
 - **Varoma** becomes available through `steaming` (accessory Varoma / Gareinsatz / both). Manual settings still reject Varoma.
 - **Free chip text**: an ingredient part may carry `text` ("Zwiebeln") that differs from the ingredient line ("2 Zwiebeln, halbiert").
 - **Recipe image**: optional image (URL or base64) on `create_recipe` / `update_recipe`, uploaded through Cookidoo's signed Cloudinary flow.
-- **Image search**: `find_image(query)` returns openly licensed photos (Openverse: CC0, CC-BY, …) with license, author and source. Every uploaded image is cropped to a centred square; for licenses that require it, the credit is appended to the hints automatically.
+- **Image search**: `find_image(query)` returns openly licensed photos (Openverse: CC0, public domain, CC-BY, CC-BY-SA; NC licenses only on request) with license, author and source. Claude picks the best candidate and names its credit. Every uploaded image is cropped to a centred square; for licenses that require it, the credit is appended to the hints automatically.
 - **Delete with confirmation**: `delete_recipe(id, confirm_name)` deletes one recipe only when `confirm_name` equals its exact name; marked destructive so Claude asks the user first. No bulk delete. This replaces v1's "no delete" rule.
-- **Label language table**: German (de) and English (en), chosen by `COOKIDOO_LOCALE`; drives mode labels and the setting-label symbol words and warnings.
+- **Label language table**: German (de) and English (en), chosen by `COOKIDOO_LOCALE`; drives mode labels and the setting-label symbol words and warnings. Both are captured from the web editor (its language switch), so English is verified too.
 - **Investigation only**: Slow Cooking and other TM7-only modes not offered in the created-recipe editor. Ship only if a verified annotation name is found.
 - **Conditional**: persistent Cookidoo token cache (Vercel KV), built only if Cloudflare starts blocking logins.
 
