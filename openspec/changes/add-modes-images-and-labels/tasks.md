@@ -5,7 +5,7 @@
 
 ## 1. Labels and modes
 - [ ] 1.1 `src/labels.ts`: de and en tables (mode names, time units, setting words); select by `COOKIDOO_LOCALE`, German fallback with a startup warning; move v1's symbol words and warnings onto it
-- [ ] 1.2 Check the editor's mixed-time label once (e.g. 90 s) and fix the time formatter
+- [x] 1.2 Check the editor's mixed-time label once (e.g. 90 s) and fix the time formatter
 - [ ] 1.3 `src/modes.ts`: the seven modes per design D1 (ranges, `data` mapping, label template)
 - [ ] 1.4 `buildSteps`: mode parts and chip `text`; one-action warning counts modes
 - [ ] 1.5 `stepToParts`: decode known `MODE` annotations and chip text back into parts

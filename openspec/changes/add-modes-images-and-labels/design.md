@@ -19,7 +19,7 @@ One table in `src/modes.ts`, one entry per mode: editor name per language, symbo
 | `warm_up` | `Erwärmen /{temp}` | U+E019 | `temp`, `speed` → `temperature`, `speed` | 37, 40–90 step 5; speed soft/1/2 |
 | `rice_cooker` | `Reis kochen ` | U+E00D | none → no `data` key | — |
 
-- Time formatting follows the editor: `12 Min.`, `2 Sek.`, `1 Min. 30 Sek.` (exact mixed form to be checked once in the editor; fall back to whole minutes if unsure), `1 Std.` for hours.
+- Time formatting follows the editor (verified 2026-11-29 by saving in the web editor and reading the PATCH): `2 Min.`, `30 Sek.`, `1 Min. 30 Sek.` (90 s), `75 Min.` (no hours: the editor never writes `Std.`), Turbo `0.5 Sek.` with a decimal point. Turbo's pulse count is stored as `pulseCount` and does not appear in the label (`Turbo \uE00B/0.5 Sek.` for 3 pulses).
 - Labels follow the captured editor output exactly (e.g. `Anbraten ` carries no time/temperature).
 
 ### D2. Label language table
