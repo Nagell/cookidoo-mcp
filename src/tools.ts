@@ -41,12 +41,19 @@ const part = z.union([
 
 const step = z.object({ parts: z.array(part).min(1) }).strict();
 
+// Devices the Cookidoo editor offers under "Geräte und Zubehör".
+const DEVICES = ["TM7", "TM6", "TM5"] as const;
+
 const metadata = {
   prep_time_s: z.number().int().nonnegative().optional().describe("Preparation time in seconds; send together with total_time_s"),
   total_time_s: z.number().int().nonnegative().optional().describe("Total time in seconds; send together with prep_time_s"),
   yield: z
     .object({
-      value: z.number().int().positive(),
+      // The editor saves decimals (e.g. 2.75 cups); allow up to two.
+      value: z
+        .number()
+        .positive()
+        .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-9, "at most two decimals"),
       // Units the Cookidoo editor offers (Flasche, Tasse, Glas, Gramm, Becher, Liter, Unze, Portion, Stück, Scheibe).
       unit: z.enum(["bottle", "cup", "glass", "gram", "jar", "litre", "ounce", "portion", "piece", "slice"]).default("portion"),
     })
@@ -54,6 +61,11 @@ const metadata = {
     .optional()
     .describe('Servings, e.g. {"value": 4, "unit": "portion"}'),
   hints: z.array(z.string()).optional().describe("Tips; put the source and image credit here"),
+  tools: z
+    .array(z.enum(DEVICES))
+    .min(1)
+    .optional()
+    .describe('Thermomix devices the recipe is for, e.g. ["TM7"] or ["TM7", "TM6"]; default ["TM7"] on create'),
 };
 
 const createSchema = z
@@ -70,12 +82,11 @@ const updateSchema = z
     id: z.string().min(1),
     ingredients: z.array(z.string().min(1)).min(1).optional().describe("Send together with steps"),
     steps: z.array(step).min(1).optional().describe("Send together with ingredients"),
-    tools: z.array(z.string()).min(1).optional(),
     ...metadata,
   })
   .strict();
 
-type Metadata = Pick<z.infer<typeof createSchema>, "prep_time_s" | "total_time_s" | "yield" | "hints">;
+type Metadata = Pick<z.infer<typeof createSchema>, "prep_time_s" | "total_time_s" | "yield" | "hints" | "tools">;
 
 function metadataFields(m: Metadata): PatchFields {
   const fields: PatchFields = {};
@@ -86,6 +97,7 @@ function metadataFields(m: Metadata): PatchFields {
     fields.cookTime = m.total_time_s - m.prep_time_s;
     fields.totalTime = m.total_time_s;
   }
+  if (m.tools) fields.tools = [...new Set(m.tools)];
   if (m.yield) fields.yield = { value: m.yield.value, unitText: m.yield.unit };
   if (m.hints) fields.hints = m.hints.join("\n");
   return fields;
@@ -194,7 +206,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       }
       const url = store.recipeUrl(id);
       try {
-        await store.patchRecipe(id, { ingredients: input.ingredients, steps: built.steps, tools: ["TM7"], ...meta });
+        await store.patchRecipe(id, { ingredients: input.ingredients, steps: built.steps, ...meta, tools: meta.tools ?? ["TM7"] });
         const recipe = await store.getRecipe(id);
         const warnings = [...built.warnings];
         if (recipe.steps.length !== built.steps.length) warnings.push(`Sent ${built.steps.length} steps but read back ${recipe.steps.length}`);
@@ -225,7 +237,6 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
           fields.steps = built.steps;
           warnings = built.warnings;
         }
-        if (input.tools) fields.tools = input.tools;
         if (Object.keys(fields).length === 0) throw new ValidationError("Nothing to update");
       } catch (e) {
         return fail(describeError(e));

@@ -88,11 +88,33 @@ describe("create_recipe", () => {
     expect(fake.calls).toEqual([]);
   });
 
-  it("rejects a yield that is not a positive integer (schema)", async () => {
+  it("accepts a decimal yield like the editor (2.75 cups)", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    const res = await call(client, "create_recipe", { ...recipe, yield: { value: 2.75, unit: "cup" } });
+    expect(res.isError).toBeFalsy();
+    expect(fake.calls.find((c) => c.op === "patch")?.fields).toMatchObject({ yield: { value: 2.75, unitText: "cup" } });
+  });
+
+  it("sends tools TM7 by default, the chosen devices otherwise, and rejects unknown devices", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    await call(client, "create_recipe", recipe);
+    const patches = () => fake.calls.filter((c) => c.op === "patch");
+    expect(patches()[0]?.fields).toMatchObject({ tools: ["TM7"] });
+    await call(client, "create_recipe", { ...recipe, tools: ["TM7", "TM6", "TM7"] });
+    expect(patches()[1]?.fields).toMatchObject({ tools: ["TM7", "TM6"] });
+    const before = fake.calls.length;
+    expect((await call(client, "create_recipe", { ...recipe, tools: ["TM8"] })).isError).toBe(true);
+    expect((await call(client, "update_recipe", { id: "r1", tools: ["tm7"] })).isError).toBe(true);
+    expect(fake.calls.length).toBe(before);
+  });
+
+  it("rejects a yield that is not positive or has more than two decimals (schema)", async () => {
     const fake = fakeStore();
     const client = await connect(fake.store);
     expect((await call(client, "create_recipe", { ...recipe, yield: { value: 2, unit: "bowls" } })).isError).toBe(true);
-    for (const value of [0, -1, 2.5]) {
+    for (const value of [0, -1, 2.755]) {
       const res = await call(client, "create_recipe", { ...recipe, yield: { value } });
       expect(res.isError).toBe(true);
     }
