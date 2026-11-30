@@ -195,6 +195,7 @@ function describeError(e: unknown): string {
   if (e instanceof ValidationError) return e.message;
   if (e instanceof CookidooError) {
     if (e.moderated) return e.message;
+    if (e.stage === "image-signature" || e.stage === "image-upload") return `Image upload failed at stage "${e.stage}" (${e.status}): ${e.message}`;
     return e.stage === "api" ? `Cookidoo request failed (${e.status}): ${e.message}` : `Cookidoo login failed at stage "${e.stage}" (${e.status}): ${e.message}`;
   }
   if (e instanceof RateLimitError) return e.message;

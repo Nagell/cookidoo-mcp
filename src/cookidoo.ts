@@ -20,9 +20,18 @@ export const FULL_VIEW_ACCEPT = "application/vnd.vorwerk.customer-recipe.full+js
 
 export type LoginStage = "discovery" | "login-page" | "credentials" | "token" | "refresh";
 
+export type ImageStage = "image-signature" | "image-upload";
+
+// Image upload as the web editor does it (flow from miaucl/cookidoo-api, MIT:
+// upload_custom_recipe_image): Cookidoo signs the upload, Cloudinary stores it.
+const IMAGE_UPLOAD_URL = "https://api-eu.cloudinary.com/v1_1/vorwerk-users-gc/image/upload";
+const IMAGE_UPLOAD_API_KEY = "993585863591145";
+const IMAGE_UPLOAD_PRESET = "prod-customer-recipe-signed";
+const IMAGE_PATH = /^(?:prod|nonprod)\/img\/customer-recipe\/[A-Za-z0-9_-]+\.(?:bmp|jpe|jpeg|jpg|png)$/;
+
 export class CookidooError extends Error {
   constructor(
-    readonly stage: LoginStage | "api",
+    readonly stage: LoginStage | ImageStage | "api",
     readonly status: number,
     message: string,
     readonly body?: string,
@@ -112,6 +121,41 @@ export class CookidooClient {
 
   async patchRecipe(id: string, fields: PatchFields): Promise<void> {
     await this.request("PATCH", `created-recipes/${this.cfg.locale}/${id}`, { body: toPatchBody(fields) });
+  }
+
+  // Upload a JPEG/PNG and return its Cookidoo image path (prod/img/customer-recipe/<id>.jpg).
+  // The upload alone does not attach it; PATCH the path as `image`.
+  async uploadImage(bytes: Uint8Array<ArrayBuffer>, contentType: string): Promise<string> {
+    const timestamp = Math.floor(Date.now() / 1000);
+    let signature: unknown;
+    try {
+      const { data } = await this.request("POST", `created-recipes/${this.cfg.locale}/image/signature`, { body: { timestamp, source: "uw" } });
+      signature = asRecord(data)?.signature;
+    } catch (e) {
+      if (e instanceof CookidooError) throw new CookidooError("image-signature", e.status, `Cookidoo did not sign the image upload: ${e.message}`, e.body);
+      throw e;
+    }
+    if (typeof signature !== "string") throw new CookidooError("image-signature", 200, "Cookidoo returned no image upload signature");
+
+    const form = new FormData();
+    form.set("api_key", IMAGE_UPLOAD_API_KEY);
+    form.set("timestamp", String(timestamp));
+    form.set("source", "uw");
+    form.set("upload_preset", IMAGE_UPLOAD_PRESET);
+    form.set("file", new Blob([bytes], { type: contentType }), "image");
+    form.set("signature", signature);
+    const res = await fetch(IMAGE_UPLOAD_URL, { method: "POST", body: form });
+    const text = await res.text();
+    if (!res.ok) throw new CookidooError("image-upload", res.status, `The image upload was rejected (${res.status})`, snippet(text));
+    let uploaded: Record<string, unknown> | undefined;
+    try {
+      uploaded = asRecord(JSON.parse(text));
+    } catch {
+      // handled below
+    }
+    const path = `${String(uploaded?.public_id ?? "")}.${String(uploaded?.format ?? "")}`;
+    if (!IMAGE_PATH.test(path)) throw new CookidooError("image-upload", res.status, `The image upload returned an unexpected path: ${path}`);
+    return path;
   }
 
   async getRecipe(id: string): Promise<Recipe> {
@@ -375,6 +419,8 @@ export interface Recipe {
   totalTime?: number;
   yield?: RecipeYield;
   hints?: string;
+  // Image URL or path as Cookidoo returns it.
+  image?: string;
   // false when the response carried step text only (flattened website shape)
   hasAnnotations: boolean;
 }
@@ -395,6 +441,8 @@ export interface PatchFields {
   totalTime?: number;
   yield?: RecipeYield;
   hints?: string;
+  // Cookidoo image path from uploadImage.
+  image?: string;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
@@ -417,6 +465,10 @@ export function toPatchBody(fields: PatchFields): Record<string, unknown> {
   if (fields.steps) body.instructions = fields.steps.map((s) => ({ type: "STEP", text: s.text, annotations: s.annotations }));
   for (const key of ["tools", "prepTime", "cookTime", "totalTime", "yield", "hints"] as const) {
     if (fields[key] !== undefined) body[key] = fields[key];
+  }
+  if (fields.image !== undefined) {
+    body.image = fields.image;
+    body.isImageOwnedByUser = true;
   }
   return body;
 }
@@ -465,6 +517,7 @@ export function normalizeRecipe(raw: unknown, id: string): Recipe {
     totalTime: numberOf(c.totalTime),
     yield: y && typeof y.value === "number" ? { value: y.value, unitText: String(y.unitText ?? "") } : undefined,
     hints,
+    ...(typeof c.image === "string" && c.image ? { image: c.image } : {}),
     hasAnnotations,
   };
 }

@@ -10,7 +10,8 @@ interface FakeOptions {
   expiresIn?: number;
   refreshOk?: boolean;
   rotateRefresh?: boolean;
-  api?: (req: Request, call: number) => Response;
+  api?: (req: Request, call: number) => Response | Promise<Response>;
+  cloudinary?: (req: Request) => Response | Promise<Response>;
 }
 
 // A fake CIAM + Cookidoo API. Counts calls per kind.
@@ -61,6 +62,7 @@ function fakeCookidoo(opts: FakeOptions = {}) {
       if (opts.api) return opts.api(req, calls.api);
       return Response.json({ recipeId: "r1", recipeContent: { name: "Test" } });
     }
+    if (url.host === "api-eu.cloudinary.com" && opts.cloudinary) return opts.cloudinary(req);
     throw new Error(`unexpected fetch ${url.href}`);
   });
 
@@ -276,5 +278,60 @@ describe("normalizeRecipe", () => {
       "r2",
     );
     expect(recipe).toMatchObject({ ingredients: ["300 g Linsen"], steps: [{ text: "Linsen kochen.", annotations: [] }], tools: ["TM6"], yield: { value: 2 }, hasAnnotations: false });
+  });
+});
+
+describe("image upload", () => {
+  const signed = (req: Request) =>
+    new URL(req.url).pathname.endsWith("/image/signature") ? Response.json({ signature: "sig-1" }) : Response.json({ recipeId: "r1" });
+
+  it("signs with Cookidoo, uploads to Cloudinary and returns the image path", async () => {
+    const seen: { signature?: unknown; form?: Record<string, string> } = {};
+    fakeCookidoo({
+      api: async (req) => {
+        if (new URL(req.url).pathname === "/created-recipes/de-DE/image/signature") seen.signature = await req.json();
+        return signed(req);
+      },
+      cloudinary: async (req) => {
+        const form = await req.formData();
+        seen.form = Object.fromEntries([...form.entries()].map(([k, v]) => [k, typeof v === "string" ? v : `file:${v.type}:${v.size}`]));
+        return Response.json({ public_id: "prod/img/customer-recipe/abc123", format: "jpg" });
+      },
+    });
+    const client = new CookidooClient(cfg);
+    const path = await client.uploadImage(new Uint8Array([1, 2, 3]), "image/jpeg");
+    expect(path).toBe("prod/img/customer-recipe/abc123.jpg");
+    expect(seen.signature).toEqual({ timestamp: expect.any(Number), source: "uw" });
+    expect(seen.form).toMatchObject({
+      api_key: "993585863591145",
+      upload_preset: "prod-customer-recipe-signed",
+      source: "uw",
+      signature: "sig-1",
+      timestamp: String((seen.signature as { timestamp: number }).timestamp),
+      file: "file:image/jpeg:3",
+    });
+  });
+
+  it("names the stage when signing or uploading fails", async () => {
+    fakeCookidoo({ api: () => new Response("nope", { status: 403 }) });
+    await expect(new CookidooClient(cfg).uploadImage(new Uint8Array([1]), "image/png")).rejects.toMatchObject({ stage: "image-signature", status: 403 });
+
+    fakeCookidoo({ api: signed, cloudinary: () => new Response("bad file", { status: 400 }) });
+    await expect(new CookidooClient(cfg).uploadImage(new Uint8Array([1]), "image/png")).rejects.toMatchObject({ stage: "image-upload", status: 400 });
+
+    fakeCookidoo({ api: signed, cloudinary: () => Response.json({ public_id: "../evil", format: "svg" }) });
+    await expect(new CookidooClient(cfg).uploadImage(new Uint8Array([1]), "image/png")).rejects.toThrow(/unexpected path/);
+  });
+
+  it("sends the image path with isImageOwnedByUser on PATCH", async () => {
+    let body: unknown;
+    fakeCookidoo({
+      api: async (req) => {
+        if (req.method === "PATCH") body = await req.json();
+        return Response.json({});
+      },
+    });
+    await new CookidooClient(cfg).patchRecipe("r1", { image: "prod/img/customer-recipe/abc123.jpg" });
+    expect(body).toEqual({ image: "prod/img/customer-recipe/abc123.jpg", isImageOwnedByUser: true });
   });
 });
