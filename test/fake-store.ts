@@ -35,6 +35,10 @@ export function fakeStore(opts: { failPatch?: Error } = {}) {
       if (!r) throw new Error("not found");
       return structuredClone(r);
     },
+    async deleteRecipe(id) {
+      calls.push({ op: "delete", id });
+      if (!recipes.delete(id)) throw new Error("not found");
+    },
     async listRecipes() {
       calls.push({ op: "list" });
       return { limit: 300, items: [...recipes.values()].map((r) => ({ id: r.id, name: r.name, url: `https://cookidoo.de/created-recipes/de-DE/${r.id}` })) };

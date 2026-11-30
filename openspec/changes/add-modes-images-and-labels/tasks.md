@@ -21,8 +21,8 @@
 - [ ] 2.5 Square crop with `sharp` before every upload; credit line appended to hints for licenses that need it; tests
 
 ## 2a. Delete
-- [ ] 2a.1 `cookidoo.ts`: allow DELETE in the private request only for `deleteRecipe(id)`; replace the v1 "no delete" test with one that only `deleteRecipe` sends DELETE
-- [ ] 2a.2 `delete_recipe(id, confirm_name)` tool with `destructiveHint`; tests: match deletes, mismatch deletes nothing and shows the real name
+- [x] 2a.1 `cookidoo.ts`: allow DELETE in the private request only for `deleteRecipe(id)`; replace the v1 "no delete" test with one that only `deleteRecipe` sends DELETE
+- [x] 2a.2 `delete_recipe(id, confirm_name)` tool with `destructiveHint`; tests: match deletes, mismatch deletes nothing and shows the real name
 
 ## 3. Tools and docs
 - [ ] 3.1 Zod schemas and tool descriptions for modes, chip text, image, find_image, delete_recipe; update the tool-set test from four to six tools; read `COOKIDOO_LOCALE` once in config and pass the label table to the builder

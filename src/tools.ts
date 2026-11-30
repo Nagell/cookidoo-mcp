@@ -1,4 +1,4 @@
-// The four MCP tools. All validation happens before any Cookidoo call.
+// The MCP tools. All validation happens before any Cookidoo call.
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
@@ -7,7 +7,7 @@ import { GERMAN, type Labels } from "./labels.js";
 import { MODE_NAMES, modeFromAnnotation } from "./modes.js";
 import { buildSteps, ValidationError, type StepInput, type StepPart } from "./recipe-builder.js";
 
-export type RecipeStore = Pick<CookidooClient, "createRecipe" | "patchRecipe" | "getRecipe" | "listRecipes" | "recipeUrl">;
+export type RecipeStore = Pick<CookidooClient, "createRecipe" | "patchRecipe" | "getRecipe" | "listRecipes" | "recipeUrl" | "deleteRecipe">;
 
 export interface ToolContext {
   store: RecipeStore;
@@ -316,6 +316,30 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
         return ok({ count: items.length, limit, recipes: items });
       } catch (e) {
         return fail(describeError(e));
+      }
+    },
+  );
+
+  server.registerTool(
+    "delete_recipe",
+    {
+      title: "Delete a Thermomix recipe",
+      description:
+        "Permanently delete ONE Created Recipe. Ask the user to confirm first, naming the recipe. confirm_name must equal the recipe's exact name (read it with get_recipe or list_recipes); otherwise nothing is deleted. No bulk delete.",
+      inputSchema: z.object({ id: z.string().min(1), confirm_name: z.string().min(1).describe("The recipe's exact current name") }).strict(),
+      annotations: { destructiveHint: true, idempotentHint: false },
+    },
+    async ({ id, confirm_name }) => {
+      try {
+        ctx.checkRate();
+        const recipe = await store.getRecipe(id);
+        if (recipe.name !== confirm_name) {
+          return fail(`Nothing deleted: confirm_name does not match the recipe's name "${recipe.name}"`, { id, name: recipe.name });
+        }
+        await store.deleteRecipe(id);
+        return ok({ deleted: id, name: recipe.name });
+      } catch (e) {
+        return fail(describeError(e), { id });
       }
     },
   );

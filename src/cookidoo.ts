@@ -158,6 +158,11 @@ export class CookidooClient {
     return path;
   }
 
+  // Deletes exactly one Created Recipe. The tool confirms the name first.
+  async deleteRecipe(id: string): Promise<void> {
+    await this.request("DELETE", `created-recipes/${this.cfg.locale}/${id}`);
+  }
+
   async getRecipe(id: string): Promise<Recipe> {
     const { data } = await this.request("GET", `created-recipes/${this.cfg.locale}/${id}`, { accept: FULL_VIEW_ACCEPT });
     return normalizeRecipe(data, id);
@@ -179,8 +184,8 @@ export class CookidooClient {
   }
 
   // Authenticated JSON request against https://cookidoo.<country>/<path>.
-  // Deliberately limited to GET, POST and PATCH: the client cannot delete.
-  private async request(method: "GET" | "POST" | "PATCH", path: string, opts: { body?: unknown; accept?: string } = {}): Promise<{ status: number; data: unknown }> {
+  // DELETE is used only by deleteRecipe, which deletes one recipe by id.
+  private async request(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, opts: { body?: unknown; accept?: string } = {}): Promise<{ status: number; data: unknown }> {
     await this.ensureToken();
     let res = await this.send(method, path, opts);
     if (res.status === 401) {

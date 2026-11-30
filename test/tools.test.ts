@@ -41,10 +41,11 @@ afterEach(() => {
 });
 
 describe("tool set", () => {
-  it("exposes exactly the four tools with TM7 guidance", async () => {
+  it("exposes the recipe tools with TM7 guidance", async () => {
     const client = await connect();
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(["create_recipe", "get_recipe", "list_recipes", "update_recipe"]);
+    expect(tools.map((t) => t.name).sort()).toEqual(["create_recipe", "delete_recipe", "get_recipe", "list_recipes", "update_recipe"]);
+    expect(tools.find((t) => t.name === "delete_recipe")!.annotations).toMatchObject({ destructiveHint: true });
     const create = tools.find((t) => t.name === "create_recipe")!;
     for (const phrase of ["One setting per action", "match an ingredient line exactly", "reverse for stirring", "", "Do not retry", "list_recipes", "source and image credit", "für die Glasur"]) {
       expect(create.description).toContain(phrase);
@@ -218,6 +219,34 @@ describe("rate limit", () => {
     const res = await call(client, "list_recipes", {});
     expect(res.isError).toBe(true);
     expect(res.body.error).toContain("Try again in 42 seconds");
+    expect(fake.calls).toEqual([]);
+  });
+});
+
+describe("delete_recipe", () => {
+  it("deletes only when confirm_name matches the exact name", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    await call(client, "create_recipe", recipe);
+    const wrong = await call(client, "delete_recipe", { id: "r1", confirm_name: "zwiebelsuppe" });
+    expect(wrong.isError).toBe(true);
+    expect(wrong.body).toMatchObject({ name: "Zwiebelsuppe" });
+    expect(fake.calls.some((c) => c.op === "delete")).toBe(false);
+    expect(fake.recipes.has("r1")).toBe(true);
+
+    const right = await call(client, "delete_recipe", { id: "r1", confirm_name: "Zwiebelsuppe" });
+    expect(right.isError).toBe(false);
+    expect(right.body).toEqual({ deleted: "r1", name: "Zwiebelsuppe" });
+    expect(fake.recipes.has("r1")).toBe(false);
+  });
+
+  it("counts against the rate limit", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store, () => {
+      throw new RateLimitError(60);
+    });
+    const res = await call(client, "delete_recipe", { id: "r1", confirm_name: "x" });
+    expect(res.body.error).toContain("Too many tool calls");
     expect(fake.calls).toEqual([]);
   });
 });

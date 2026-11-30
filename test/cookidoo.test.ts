@@ -233,9 +233,20 @@ describe("recipe operations", () => {
     expect((err as Error).message).toContain("text moderation");
   });
 
-  it("has no delete operation", () => {
+  it("only deleteRecipe deletes, and it deletes one recipe by id", async () => {
     const names = Object.getOwnPropertyNames(CookidooClient.prototype);
-    expect(names.some((n) => /delete|remove/i.test(n))).toBe(false);
+    expect(names.filter((n) => /delete|remove/i.test(n))).toEqual(["deleteRecipe"]);
+    const fake = fakeCookidoo({ api: () => new Response(null, { status: 204 }) });
+    const client = new CookidooClient(cfg);
+    await client.createRecipe("x").catch(() => undefined);
+    await client.getRecipe("r1").catch(() => undefined);
+    await client.listRecipes().catch(() => undefined);
+    await client.patchRecipe("r1", { hints: "x" });
+    const methods = () => fake.fetchMock.mock.calls.map(([input, init]) => new Request(input as string, init as RequestInit)).filter((r) => r.url.startsWith("https://cookidoo.de/")).map((r) => r.method);
+    expect(methods()).not.toContain("DELETE");
+    await client.deleteRecipe("r1");
+    const deletes = fake.fetchMock.mock.calls.map(([input, init]) => new Request(input as string, init as RequestInit)).filter((r) => r.method === "DELETE");
+    expect(deletes.map((r) => r.url)).toEqual(["https://cookidoo.de/created-recipes/de-DE/r1"]);
   });
 });
 
