@@ -36,7 +36,7 @@ Mode order in the dropdown (UI): Teig kneten, Anbraten, Turbo, Dampfgaren, Püri
 
 ## Manual settings (TTS)
 
-- **TM7** (UI): temperatures AUS, 37, 40–120 in 5° steps, 98, 140–160, Varoma; speeds soft, 0.5–10 in 0.5 steps; direction Normal / Linkslauf. With a temperature set, speeds above 6 are greyed out (known from earlier capture; consistent with the option dumps).
+- **TM7** (UI, confirmed by the owner's screenshot 20:25:09): temperatures AUS ("Temperatur AUS"), 37, 40–120 in 5° steps, 98. **No 140–160 and no Varoma in manual settings on TM7** (those come only through the browning and steaming modes). Speeds soft, 0.5–10 in 0.5 steps; direction Normal / Linkslauf. With any temperature set (37° included), speeds 6.5–10 are greyed out.
 - **Time grid** (UI, 22:59–23:03): max 99 min (999 → 99). Below 1 min: 1 s steps (0:59 kept, 0:75 → 0:59). From 1 min: 10 s steps (1:05 → 1:00, 4:55 → 4:50). From 5 min: 30 s steps (5:20 → 5:00, 5:40 → 5:30). From 20 min: whole minutes (20:30 → 20:00).
 - **English** (saved, en-GB): `1 min 30 sec/100°C//speed ` for 90 s, 100 °C, reverse, soft. Units `min` / `sec`; `Stufe` → `speed`; Linkslauf → `Reverse`; accessories `in Varoma`, `in simmering basket`, `in both`.
 
@@ -55,6 +55,25 @@ Saving devices sends `{"tools":["TM6"]}` / `{"tools":["TM5"]}` / `{"tools":["TM7
 - **Prep / total time** (saved): seconds; `{"totalTime":1800,"prepTime":4500}` was accepted, so the editor does **not** enforce prep ≤ total. An empty dialog sends `0` for both.
 - **Field lengths** (UI): ingredient line max 500 characters, step text max 5000.
 - **Same chip twice in one step**: open (the agent inserted "200 g Mehl" a second time; the outcome was not captured in text).
+
+## Check against the owner's screenshots (2026-11-29 20:19–20:25, `C:\Users\dawid\Pictures\Screenshots`)
+
+- Matches: time dialog "Weitere Informationen" with tabs Zubereitungszeit / Gesamtzeit / Portionsgröße and fields Stunden + Minuten; portion units Flaschen, Tassen, Gläser, Gramm, Becher, Liter, Unzen, Portionen, Stücke, Scheiben; ingredient menu Reihenfolge ändern / Zutat löschen; turbo 0.5 / 1 / 2 Sek. and 1–9 x; steaming speed soft–5, Linkslauf / Normal, im Varoma / im Gareinsatz / in beidem; browning 140–160°.
+- New: browning power labels are **Leicht** (`Gentle`) and **Intensiv** (`Intense`). Popup title "Einstellung bearbeiten", tabs Manuell / Modi. The speed dropdown header shows `Stufe 3.0` (one decimal).
+- Correction: TM7 manual settings offer no 140–160 and no Varoma (screenshot 20:25:09); fixed above.
+- Nothing in the screenshots is missing from this inventory.
+
+### German and English for everything on the screenshots (read from the editor HTML, 2026-11-30)
+
+| Item (value sent) | de-DE | en-GB |
+| --- | --- | --- |
+| browning power `Gentle` / `Intense` | Leicht / Intensiv | Gentle / Intense |
+| temperature `OFF` | Temperatur AUS | Temperature OFF |
+| units `bottle`, `cup`, `glass`, `gram`, `jar`, `litre`, `ounce`, `portion`, `piece`, `slice` | Flaschen, Tassen, Gläser, Gramm, Becher, Liter, Unzen, Portionen, Stücke, Scheiben | bottles, cups, glasses, grams, jars, litres, ounces, portions, pieces, slices |
+| time dialog tabs (`prepTime`, `totalTime`, serving size) | Zubereitungszeit, Gesamtzeit, Portionsgröße | Prep. time, Total time, Serving size |
+| time fields | Stunden, Minuten | hours, minutes |
+| step placeholder | Rezeptschritt eingeben | Describe step |
+| modes, accessories, units, speed, direction | see "Where the editor's texts come from" | same |
 
 ## Open
 
