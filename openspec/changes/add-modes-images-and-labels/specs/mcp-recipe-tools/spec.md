@@ -79,7 +79,7 @@ The server SHALL format mode labels and recognise setting-label words from a tab
 - **THEN** the label is exactly what the web editor writes for that mode in English (captured from the editor's English UI)
 
 ### Requirement: Recipe image
-`create_recipe` and `update_recipe` SHALL accept an optional `image` (https URL or base64 data, JPEG/PNG, at most 10 MB), upload it through Cookidoo's signed upload, and set it on the recipe.
+`create_recipe` and `update_recipe` SHALL accept an optional `image` (https URL or base64 data, JPEG, PNG or WebP, at most 10 MB), upload it through Cookidoo's signed upload, and set it on the recipe.
 
 #### Scenario: Image from URL
 - **WHEN** `create_recipe` gets `image: "https://…/photo.jpg"`
@@ -116,7 +116,7 @@ The server SHALL expose `find_image(query, allow_nc?)` that searches Openverse a
 - **THEN** it receives candidates with license and attribution fields, and no candidate without a reusable license
 
 ### Requirement: Square images and attribution
-Before upload, every image SHALL be cropped to a centred square (JPEG); when the image came from `find_image` with a license that requires credit, the server SHALL append "Bild: <title> von <author>, <license>, <source>" to the hints.
+Before upload, every image SHALL be cropped to a centred square (JPEG); when the image came from `find_image` with a license that requires credit, the server SHALL append the credit line to the hints, in the label language: `Bild: "<title>" von <author>, <license> (<license URL>), Quelle: <source>` (English: `Image: … by …, Source: …`).
 
 #### Scenario: Landscape photo
 - **WHEN** a 1600×900 image is uploaded

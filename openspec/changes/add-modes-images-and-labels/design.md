@@ -33,7 +33,7 @@ Source: `editor-inventory.md` (TM6/TM5 section). The tool schema already has `to
 - Evidence (`editor-inventory-raw.md`): TM6 encoding saved and read back (lines 266, 280, 283); TM5 encoding written by the editor when the recipe was switched to TM5, not from a fresh pick (lines 349, 388, 391). TM7 offering no manual Varoma is the owner's screenshot (2026-11-29 20:25:09); rejecting it is our rule, because the API's behaviour for it was never tested.
 
 ### D2. Label language table
-`src/labels.ts` holds per-language strings captured from the web editor (German as verified; English by switching the editor language at the bottom of the page and saving each mode once): mode names, time units (`Min.`/`Sek.`/`Std.` vs `min`/`sec`/`h`), and the setting words used by v1's symbol fill-in and warnings (`Stufe`/`speed`, `Linkslauf`/`reverse`, `sanft`/`gentle`). Chosen once at startup from `COOKIDOO_LOCALE`. Both tables are verified from editor saves.
+`src/labels.ts` holds per-language strings captured from the web editor (German as verified; English by switching the editor language at the bottom of the page and saving each mode once): mode names, time units (`Min.`/`Sek.` vs `min`/`sec`; the editor writes no hours), and the setting words used by v1's symbol fill-in and warnings (`Stufe`/`speed`, `Linkslauf`/`reverse`, `sanft`/`gentle`). Chosen once at startup from `COOKIDOO_LOCALE`. Both tables are verified from editor saves.
 
 ### D3. Step parts
 `StepPart` gains `{ mode: ModeInput }`; the ingredient part gains optional `text`. `buildSteps` validates and formats via the table; `stepToParts` decodes `MODE` annotations of known names back into mode parts (unknown names are kept under `other_annotations`). The one-action-per-step warning counts modes as actions.
