@@ -53,9 +53,11 @@ Flow from `miaucl/cookidoo-api` (`upload_custom_recipe_image`): GET signature fr
 
 ### D5. Slow Cooking and TM7-only modes
 Not offered in the created-recipe editor; official recipes expose only display text. Time-boxed investigation (TS library source, app captures). Ship nothing unless a name is verified to render and run on the TM7.
+- Result (2026-11-30): both reference libraries know exactly the seven editor modes (miaucl `ThermomixMode`: dough, browning, turbo, steaming, blend, warm_up, rice_cooker; the TS builders the same plus the struck-through `manual`); no Slow Cooking, sous-vide or other TM7-only name appears anywhere. Nothing verified, nothing shipped.
 
 ### D6. Token cache (conditional)
 Only if logs show Cloudflare blocking logins: store tokens in Vercel KV keyed by account email, single refresh via KV lock. Otherwise skipped.
+- Checked 2026-11-30 with `vercel logs` (the Vercel connector had no access to the team): no failed or blocked logins in the retained window (Hobby keeps about an hour), and production has worked end to end. Skipped; revisit if `stage "login-page"` or `"credentials"` errors appear.
 
 ## Alternatives rejected
 - Claude writes mode labels: error-prone and unnecessary, since labels are fixed per mode.

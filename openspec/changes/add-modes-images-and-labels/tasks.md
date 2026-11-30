@@ -25,12 +25,12 @@
 - [x] 2a.2 `delete_recipe(id, confirm_name)` tool with `destructiveHint`; tests: match deletes, mismatch deletes nothing and shows the real name
 
 ## 3. Tools and docs
-- [ ] 3.1 Zod schemas and tool descriptions for modes, chip text, image, find_image, delete_recipe; update the tool-set test from four to six tools; read `COOKIDOO_LOCALE` once in config and pass the label table to the builder
-- [ ] 3.2 README: modes, image, image search, languages, delete; update limitations, roadmap and the security model ("No delete tool" becomes delete with name confirmation)
+- [x] 3.1 Zod schemas and tool descriptions for modes, chip text, image, find_image, delete_recipe; update the tool-set test from four to six tools; read `COOKIDOO_LOCALE` once in config and pass the label table to the builder
+- [x] 3.2 README: modes, image, image search, languages, delete; update limitations, roadmap and the security model ("No delete tool" becomes delete with name confirmation)
 
 ## 4. Investigation and conditional work
-- [ ] 4.1 Slow Cooking / TM7-only modes: time-boxed search for a verified annotation name; report, ship nothing unverified
-- [ ] 4.2 Token cache in Vercel KV only if Cloudflare blocks logins (check logs); otherwise close as not needed
+- [x] 4.1 Slow Cooking / TM7-only modes: time-boxed search for a verified annotation name; report, ship nothing unverified
+- [x] 4.2 Token cache in Vercel KV only if Cloudflare blocks logins (check logs); otherwise close as not needed
 
 ## 5. End to end
 - [ ] 5.1 From Claude: create a recipe using every mode, a short chip text and an image; check on cookidoo.de
