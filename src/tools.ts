@@ -224,6 +224,12 @@ function describeError(e: unknown): string {
   return "Unexpected error";
 }
 
+// For image steps: also passes on plain errors (download timeouts, Openverse failures).
+function reason(e: unknown): string {
+  if (e instanceof ValidationError || e instanceof CookidooError || e instanceof RateLimitError) return describeError(e);
+  return e instanceof Error ? e.message : String(e);
+}
+
 export class RateLimitError extends Error {
   constructor(retryAfterSeconds: number) {
     super(`Too many tool calls. Try again in ${retryAfterSeconds} seconds.`);
@@ -248,7 +254,6 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
   }
 
   const withCredit = (hints: string[], credit?: string) => (credit && !hints.includes(credit) ? [...hints, credit] : hints).join("\n");
-  const reason = (e: unknown) => (e instanceof ValidationError || e instanceof CookidooError ? describeError(e) : e instanceof Error ? e.message : String(e));
 
   server.registerTool(
     "create_recipe",

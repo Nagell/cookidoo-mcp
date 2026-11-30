@@ -38,6 +38,6 @@
 - [ ] 5.3 Bump `package.json` to 1.0.0 (the MCP server reports this version) and deploy
 
 ## 6. Refactor and bug check
-- [ ] 6.1 Refactor: simplify the code touched by this change and v1 (duplicate helpers, long functions in tools.ts and recipe-builder.ts, naming); behaviour unchanged, all tests green
+- [x] 6.1 Refactor: simplify the code touched by this change and v1 (duplicate helpers, long functions in tools.ts and recipe-builder.ts, naming); behaviour unchanged, all tests green
 - [ ] 6.2 Verify the change against its specs (`openspec-verify-change`)
 - [ ] 6.3 Open the PR and run the full review (`base:review-mr`), then fix the findings (`base:resolve-review`)

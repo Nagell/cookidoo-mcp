@@ -19,8 +19,6 @@ export interface SettingInput {
 // `ingredient` stays the exact ingredient line it weighs ("2 Zwiebeln, halbiert").
 export type StepPart = { text: string } | { ingredient: string; text?: string } | { setting: SettingInput } | { mode: ModeInput };
 
-export type Device = "TM7" | "TM6" | "TM5";
-
 export interface BuildOptions {
   labels?: Labels;
   // Devices the recipe is for; decides which modes and temperatures are allowed. Default TM7.
