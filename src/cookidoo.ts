@@ -428,7 +428,13 @@ function normalizeAnnotation(raw: unknown): RecipeAnnotation | undefined {
   const data = { ...(asRecord(a.data) ?? {}) };
   // The full view returns an ingredient chip's description as {text, annotations}.
   if (a.type === "INGREDIENT" && data.description !== undefined) data.description = textOf(data.description);
-  return { type: a.type, data, position: { offset: Number(pos.offset), length: Number(pos.length) } };
+  return {
+    type: a.type,
+    // MODE annotations need their name to be decoded back into a mode part.
+    ...(typeof a.name === "string" ? { name: a.name } : {}),
+    data,
+    position: { offset: Number(pos.offset), length: Number(pos.length) },
+  };
 }
 
 // Normalise the full-view/PATCH shape ({ingredients, instructions, tools}) and

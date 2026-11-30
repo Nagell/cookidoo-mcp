@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { normalizeRecipe, toPatchBody } from "../src/cookidoo.js";
 import { ENGLISH, formatTime, GERMAN, labelsFor } from "../src/labels.js";
 import { buildMode, type ModeInput } from "../src/modes.js";
 import { buildSteps, ValidationError, type StepInput } from "../src/recipe-builder.js";
@@ -146,6 +147,13 @@ describe("round trip through stepToParts", () => {
 
     const tm6 = [{ text: "Garen " }, { setting: { time_s: 600, temp: "varoma", speed: "2", text: "10 Min./Varoma/Stufe 2" } }];
     expect(stepToParts(buildSteps([{ parts: tm6 }], ingredients, { tools: ["TM6"] }).steps[0]!).parts).toEqual(tm6);
+  });
+
+  it("decodes modes after the read-back normalisation (keeps the annotation name)", () => {
+    const parts: StepInput["parts"] = [{ mode: { name: "blend", time_s: 30, speed: "7" } }, { text: " " }, { mode: { name: "rice_cooker" } }];
+    const built = buildSteps([{ parts }], ingredients);
+    const read = normalizeRecipe(toPatchBody({ ingredients, steps: built.steps }), "r1");
+    expect(stepToParts(read.steps[0]!).parts).toEqual(parts);
   });
 
   it("keeps unknown MODE annotations aside", () => {
