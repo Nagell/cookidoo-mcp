@@ -44,7 +44,7 @@ describe("tool set", () => {
   it("exposes the recipe tools with TM7 guidance", async () => {
     const client = await connect();
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(["create_recipe", "delete_recipe", "get_recipe", "list_recipes", "update_recipe"]);
+    expect(tools.map((t) => t.name).sort()).toEqual(["create_recipe", "delete_recipe", "find_image", "get_recipe", "list_recipes", "update_recipe"]);
     expect(tools.find((t) => t.name === "delete_recipe")!.annotations).toMatchObject({ destructiveHint: true });
     const create = tools.find((t) => t.name === "create_recipe")!;
     for (const phrase of ["One setting per action", "match an ingredient line exactly", "reverse for stirring", "", "Do not retry", "list_recipes", "source and image credit", "für die Glasur"]) {

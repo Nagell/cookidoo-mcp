@@ -24,6 +24,7 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "hono": "^4.13.23",
     "jose": "^6.2.18",
+    "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
   "packageManager": "pnpm@10.11.0"

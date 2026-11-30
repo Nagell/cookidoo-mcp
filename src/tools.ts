@@ -3,11 +3,12 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { CookidooError, type CookidooClient, type PatchFields, type Recipe, type RecipeStep } from "./cookidoo.js";
+import { cookidooImagePath, creditLine, cropSquare, decodeBase64Image, downloadImage, findImages, type FoundImage, type Lookup } from "./images.js";
 import { GERMAN, type Labels } from "./labels.js";
 import { MODE_NAMES, modeFromAnnotation } from "./modes.js";
 import { buildSteps, ValidationError, type StepInput, type StepPart } from "./recipe-builder.js";
 
-export type RecipeStore = Pick<CookidooClient, "createRecipe" | "patchRecipe" | "getRecipe" | "listRecipes" | "recipeUrl" | "deleteRecipe">;
+export type RecipeStore = Pick<CookidooClient, "createRecipe" | "patchRecipe" | "getRecipe" | "listRecipes" | "recipeUrl" | "deleteRecipe" | "uploadImage">;
 
 export interface ToolContext {
   store: RecipeStore;
@@ -15,6 +16,8 @@ export interface ToolContext {
   checkRate: () => void;
   // Label language for mode labels and setting words; default German.
   labels?: Labels;
+  // DNS lookup for image downloads; tests replace it.
+  lookup?: Lookup;
 }
 
 const GUIDE = `TM7 conventions:
@@ -86,6 +89,23 @@ const metadata = {
     .optional()
     .describe('Servings, e.g. {"value": 4, "unit": "portion"}'),
   hints: z.array(z.string()).optional().describe("Tips; put the source and image credit here"),
+  image: z
+    .union([
+      z.string().min(1),
+      z
+        .object({
+          url: z.string().min(1),
+          title: z.string().optional(),
+          creator: z.string().optional(),
+          license: z.string().min(1),
+          license_version: z.string().optional(),
+          license_url: z.string().optional(),
+          source: z.string().optional(),
+        })
+        .strict(),
+    ])
+    .optional()
+    .describe("Recipe image: an https URL, base64 JPEG/PNG data, a find_image result (its credit goes into the hints), or the image get_recipe returned. Cropped to a centred square."),
   tools: z
     .array(z.enum(DEVICES))
     .min(1)
@@ -112,6 +132,7 @@ const updateSchema = z
   .strict();
 
 type Metadata = Pick<z.infer<typeof createSchema>, "prep_time_s" | "total_time_s" | "yield" | "hints" | "tools">;
+type ImageInput = NonNullable<z.infer<typeof createSchema>["image"]>;
 
 function metadataFields(m: Metadata): PatchFields {
   const fields: PatchFields = {};
@@ -180,6 +201,7 @@ function presentRecipe(recipe: Recipe, url: string) {
     total_time_s: recipe.totalTime,
     yield: recipe.yield ? { value: recipe.yield.value, unit: recipe.yield.unitText } : undefined,
     hints: recipe.hints ? recipe.hints.split("\n") : undefined,
+    ...(recipe.image ? { image: recipe.image } : {}),
   };
 }
 
@@ -213,6 +235,21 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
   const { store } = ctx;
   const labels = ctx.labels ?? GERMAN;
 
+  // Image path to PATCH plus the credit line its license needs.
+  async function prepareImage(image: ImageInput): Promise<{ path: string; credit?: string }> {
+    if (typeof image === "object") {
+      const bytes = await downloadImage(image.url, ctx.lookup);
+      return { path: await store.uploadImage(await cropSquare(bytes), "image/jpeg"), credit: creditLine(image as FoundImage, labels) };
+    }
+    const existing = cookidooImagePath(image);
+    if (existing) return { path: existing };
+    const bytes = /^https?:\/\//i.test(image) ? await downloadImage(image, ctx.lookup) : decodeBase64Image(image);
+    return { path: await store.uploadImage(await cropSquare(bytes), "image/jpeg") };
+  }
+
+  const withCredit = (hints: string[], credit?: string) => (credit && !hints.includes(credit) ? [...hints, credit] : hints).join("\n");
+  const reason = (e: unknown) => (e instanceof ValidationError || e instanceof CookidooError ? describeError(e) : e instanceof Error ? e.message : String(e));
+
   server.registerTool(
     "create_recipe",
     {
@@ -239,8 +276,17 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       const url = store.recipeUrl(id);
       try {
         await store.patchRecipe(id, { ingredients: input.ingredients, steps: built.steps, ...meta, tools: meta.tools ?? ["TM7"] });
-        const recipe = await store.getRecipe(id);
         const warnings = [...built.warnings];
+        // The recipe exists now; an image that fails only costs a warning.
+        if (input.image) {
+          try {
+            const { path, credit } = await prepareImage(input.image);
+            await store.patchRecipe(id, { image: path, ...(credit ? { hints: withCredit(input.hints ?? [], credit) } : {}) });
+          } catch (e) {
+            warnings.push(`The image was not set: ${reason(e)}. Try again with update_recipe and another image.`);
+          }
+        }
+        const recipe = await store.getRecipe(id);
         if (recipe.steps.length !== built.steps.length) warnings.push(`Sent ${built.steps.length} steps but read back ${recipe.steps.length}`);
         return ok({ id, url, steps: recipe.steps.length, warnings });
       } catch (e) {
@@ -271,9 +317,14 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
           fields.steps = built.steps;
           warnings = built.warnings;
         }
+        if (input.image) {
+          const { path, credit } = await prepareImage(input.image);
+          fields.image = path;
+          if (credit) fields.hints = withCredit(input.hints ?? (await store.getRecipe(input.id)).hints?.split("\n") ?? [], credit);
+        }
         if (Object.keys(fields).length === 0) throw new ValidationError("Nothing to update");
       } catch (e) {
-        return fail(describeError(e), e instanceof ValidationError ? {} : { id: input.id });
+        return fail(reason(e), e instanceof ValidationError ? {} : { id: input.id });
       }
       try {
         await store.patchRecipe(input.id, fields);
@@ -316,6 +367,25 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
         return ok({ count: items.length, limit, recipes: items });
       } catch (e) {
         return fail(describeError(e));
+      }
+    },
+  );
+
+  server.registerTool(
+    "find_image",
+    {
+      title: "Find a recipe photo",
+      description:
+        "Search openly licensed photos (Openverse: CC0, public domain, CC BY, CC BY-SA; non-commercial licenses only with allow_nc). Returns up to 5 results with license, creator and source. Pick the best match and pass it unchanged as `image` to create_recipe or update_recipe; the credit line is added to the hints automatically. Tell the user whose photo it is.",
+      inputSchema: z.object({ query: z.string().min(1).describe("What the dish looks like, e.g. 'lentil soup'"), allow_nc: z.boolean().optional() }).strict(),
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ query, allow_nc }) => {
+      try {
+        ctx.checkRate();
+        return ok({ results: await findImages(query, allow_nc) });
+      } catch (e) {
+        return fail(reason(e));
       }
     },
   );

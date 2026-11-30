@@ -16,9 +16,9 @@
 ## 2. Image
 - [x] 2.1 Verify the signed upload flow with a throwaway recipe and a local file; record request/response shapes in references
 - [x] 2.2 `cookidoo.ts`: `uploadImage(bytes)` with stage-named errors; add `image` and `isImageOwnedByUser` to `PatchFields`/`toPatchBody`; tests with mocked fetch
-- [ ] 2.3 Tools: optional `image` (https URL, base64 or a `find_image` result); safe download per design D4b; failure after create becomes a warning
-- [ ] 2.4 `find_image(query, allow_nc?)` via Openverse (CC0/PDM/BY/BY-SA, NC only with allow_nc); tests with mocked fetch
-- [ ] 2.5 Square crop with `sharp` before every upload; credit line appended to hints for licenses that need it; tests
+- [x] 2.3 Tools: optional `image` (https URL, base64 or a `find_image` result); safe download per design D4b; failure after create becomes a warning
+- [x] 2.4 `find_image(query, allow_nc?)` via Openverse (CC0/PDM/BY/BY-SA, NC only with allow_nc); tests with mocked fetch
+- [x] 2.5 Square crop with `sharp` before every upload; credit line appended to hints for licenses that need it; tests
 
 ## 2a. Delete
 - [x] 2a.1 `cookidoo.ts`: allow DELETE in the private request only for `deleteRecipe(id)`; replace the v1 "no delete" test with one that only `deleteRecipe` sends DELETE
