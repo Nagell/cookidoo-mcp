@@ -14,7 +14,7 @@
 - [x] 1.7 Device rules per design D7 in the builder and tools (browning/steaming need TM7 only, manual Varoma only without TM7 with the TM6/TM5 encoding, Varoma counts as heat, manual max 99 min); tests for each scenario
 
 ## 2. Image
-- [ ] 2.1 Verify the signed upload flow with a throwaway recipe and a local file; record request/response shapes in references
+- [x] 2.1 Verify the signed upload flow with a throwaway recipe and a local file; record request/response shapes in references
 - [x] 2.2 `cookidoo.ts`: `uploadImage(bytes)` with stage-named errors; add `image` and `isImageOwnedByUser` to `PatchFields`/`toPatchBody`; tests with mocked fetch
 - [ ] 2.3 Tools: optional `image` (https URL, base64 or a `find_image` result); safe download per design D4b; failure after create becomes a warning
 - [ ] 2.4 `find_image(query, allow_nc?)` via Openverse (CC0/PDM/BY/BY-SA, NC only with allow_nc); tests with mocked fetch
