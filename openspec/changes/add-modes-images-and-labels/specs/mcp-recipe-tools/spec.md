@@ -22,7 +22,7 @@ A step part MAY be `{mode: {name, …values}}` for `dough`, `turbo`, `browning`,
 - **THEN** the label is `Reis kochen ` and the annotation has no `data` key
 
 #### Scenario: Values outside the editor's ranges
-- **WHEN** turbo time is not 0.5/1/2 s or pulses not 1–9; browning temp not 140–160 in 5° steps or power missing; steaming speed not soft/0.5–5 or accessory not varoma/basket/both; blend speed not 6–8 in 0.5 steps; warm_up temp not in the editor's 37–90 °C list or speed not soft/1/2; dough time ≤ 0
+- **WHEN** turbo time is not 0.5/1/2 s or pulses not 1–9; browning temp not 140–160 in 5° steps or power missing; steaming speed not soft/0.5–5 or accessory not varoma/basket/both; blend speed not 6–8 in 0.5 steps; warm_up temp not in the editor's 37–90 °C list or speed not soft/1/2; dough time ≤ 0 or above 20 min; browning time above 30 min; steaming time above 99 min; blend time below 10 s or above 5 min; a time given for warm_up or rice_cooker
 - **THEN** the tool fails before any API call and names the allowed values
 
 #### Scenario: Unknown mode
@@ -32,6 +32,33 @@ A step part MAY be `{mode: {name, …values}}` for `dough`, `turbo`, `browning`,
 #### Scenario: Read back
 - **WHEN** `get_recipe` reads a step with a `MODE` annotation of a known name
 - **THEN** it returns a mode part with the same values, so the step round-trips through `update_recipe`
+
+### Requirement: Device rules
+The server SHALL allow a mode or temperature only if every device in `tools` (default `["TM7"]`) offers it in the Cookidoo editor, and SHALL encode manual Varoma the way the editor does.
+
+#### Scenario: Browning or steaming on TM6
+- **WHEN** `tools` contains TM6 or TM5 and a step has a `browning` or `steaming` mode part
+- **THEN** the tool fails before any API call and says the mode needs TM7 only
+
+#### Scenario: Manual Varoma with TM7
+- **WHEN** a manual setting has `temp: "varoma"` and `tools` contains TM7
+- **THEN** the tool fails before any API call and points to the `steaming` mode
+
+#### Scenario: Manual Varoma on TM6
+- **WHEN** `tools` is `["TM6"]` and a manual setting has `temp: "varoma"`, speed 2
+- **THEN** the TTS annotation has `temperature: {value: "varoma", unit: "C"}`
+
+#### Scenario: Manual Varoma on TM5
+- **WHEN** `tools` is `["TM5"]` and a manual setting has `temp: "varoma"`
+- **THEN** the TTS annotation has `temperature: {value: "varoma"}` without `unit`
+
+#### Scenario: Varoma counts as heat
+- **WHEN** a manual Varoma setting has a speed above 6
+- **THEN** the tool fails before any API call
+
+#### Scenario: Manual time limit
+- **WHEN** a manual setting is longer than 99 minutes
+- **THEN** the tool fails before any API call and names the limit
 
 ### Requirement: Free chip text
 An ingredient part MAY carry `text`. The step SHALL show `text`, and the `INGREDIENT` annotation SHALL cover `text` with `data.description` equal to the ingredient line.
