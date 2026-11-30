@@ -9,7 +9,7 @@ interface FixtureStep {
   annotations: RecipeAnnotation[];
 }
 
-const fixture = JSON.parse(readFileSync(new URL("../openspec/changes/add-cookidoo-mcp-server/fixtures/fava-patch-body.json", import.meta.url), "utf8")) as {
+const fixture = JSON.parse(readFileSync(new URL("./fixtures/fava-patch-body.json", import.meta.url), "utf8")) as {
   ingredients: Array<{ type: string; text: string }>;
   instructions: FixtureStep[];
 };
