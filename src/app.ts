@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import type { Labels } from "./labels.js";
 import { handleMcp } from "./mcp.js";
 import { mountOAuth, requireBearer, type AuthVariables, type OAuthDeps } from "./oauth.js";
 import { createRateLimiter, type RecipeStore } from "./tools.js";
@@ -7,6 +8,8 @@ export type AppEnv = { Variables: AuthVariables };
 
 export interface AppDeps extends OAuthDeps {
   store: RecipeStore;
+  // Label language from COOKIDOO_LOCALE; default German.
+  labels?: Labels;
 }
 
 export function createApp(deps: AppDeps): Hono<AppEnv> {
@@ -25,7 +28,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.use("/mcp", requireBearer<AppEnv>(deps.config));
   app.all("/mcp", (c) => {
     const user = c.get("user");
-    return handleMcp(c.req.raw, { store: deps.store, checkRate: () => limit(user) });
+    return handleMcp(c.req.raw, { store: deps.store, labels: deps.labels, checkRate: () => limit(user) });
   });
   app.notFound((c) => c.text("Not found", 404));
   app.onError((err, c) => {

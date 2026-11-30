@@ -347,7 +347,10 @@ function assertCiamOrigin(url: string, stage: LoginStage): void {
 
 export interface RecipeAnnotation {
   type: string;
-  data: Record<string, unknown>;
+  // MODE annotations carry the mode name ("dough", "turbo", …).
+  name?: string;
+  // Absent for modes without values (rice_cooker).
+  data?: Record<string, unknown>;
   position: { offset: number; length: number };
 }
 

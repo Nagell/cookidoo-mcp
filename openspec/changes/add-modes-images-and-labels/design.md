@@ -24,7 +24,7 @@ One table in `src/modes.ts`, one entry per mode: editor name per language, symbo
 
 - Time limits come from the editor (`editor-inventory.md`); a time outside them is rejected before any API call. Manual settings (v1 code in `recipe-builder.ts`) gain the editor's 99 min maximum.
 
-### D5. Device rules
+### D7. Device rules
 Source: `editor-inventory.md` (TM6/TM5 section). The tool schema already has `tools: ("TM7"|"TM6"|"TM5")[]`, default `["TM7"]` (branch `fix/yield-decimals-and-devices`).
 - A value is allowed only if every selected device offers it (our rule; the editor's behaviour for mixed selections was not captured).
 - TM6 and TM5 hide `browning` and `steaming`; these modes need `tools` without TM6/TM5.

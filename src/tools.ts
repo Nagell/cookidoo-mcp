@@ -3,6 +3,8 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { CookidooError, type CookidooClient, type PatchFields, type Recipe, type RecipeStep } from "./cookidoo.js";
+import { GERMAN, type Labels } from "./labels.js";
+import { MODE_NAMES, modeFromAnnotation } from "./modes.js";
 import { buildSteps, ValidationError, type StepInput, type StepPart } from "./recipe-builder.js";
 
 export type RecipeStore = Pick<CookidooClient, "createRecipe" | "patchRecipe" | "getRecipe" | "listRecipes" | "recipeUrl">;
@@ -11,32 +13,55 @@ export interface ToolContext {
   store: RecipeStore;
   // Throws when the caller is over the rate limit.
   checkRate: () => void;
+  // Label language for mode labels and setting words; default German.
+  labels?: Labels;
 }
 
 const GUIDE = `TM7 conventions:
 - One setting per action. Write the label text yourself; the server attaches the setting to that text. German labels follow the editor: "3 Sek./Stufe 5", "5 Min./120°C/Stufe 1".
 - Reverse and soft stirring are set with "reverse": true and "speed": "soft"; those fields drive the machine. The server then fills in the Thermomix symbols in the label: write "15 Min./100°C/Linkslauf/Stufe 1" (English: "reverse") or leave it out; for soft write "Stufe soft" ("speed soft", "sanft") or leave it out. A label that says reverse or soft without the matching field returns a warning. Stored as "15 Min./100°C//Stufe 1" and "…/Stufe ".
 - Use reverse for stirring without chopping.
-- Ingredient chips must match an ingredient line exactly ("2 Zwiebeln, halbiert").
+- Ingredient chips must match an ingredient line exactly ("2 Zwiebeln, halbiert"). To show shorter text in the step, add "text": {"ingredient": "2 Zwiebeln, halbiert", "text": "Zwiebeln"}.
 - Keep steps short: one cooking action (setting) per step. Adding ingredients and then one action ("… in den Mixtopf geben und 3 Sek./Stufe 5 zerkleinern") is fine; put the next action (e.g. cooking after mixing) in its own step. More than one action per step returns a warning.
 - Dishes with several parts: disambiguate repeated ingredients ("100 g Butter, für den Teig" / "50 g Butter, für die Glasur") and name the part in the step text ("Für die Glasur: …").
 - Put the source and image credit into hints.
-- Temperatures: 37, 40–120 in 5° steps, 98. Speeds: "soft", 0.5–10 in 0.5 steps; above 6 only without heat. Varoma, Anbraten (140–160 °C) and other modes are not supported yet.`;
+- Manual settings: temperatures 37, 40–120 in 5° steps, 98; speeds "soft", 0.5–10 in 0.5 steps, above 6 only without heat; at most 99 minutes.
+- Modes: send {"mode": {...}}; the server writes the label. dough (time_s ≤ 20 min), turbo (time_s 0.5/1/2, pulses 1–9), browning (140–160 °C, power gentle/intense, ≤ 30 min), steaming (speed soft–5, accessory varoma/basket/both, ≤ 99 min), blend (speed 6–8, 10 s–5 min), warm_up (temp 37–90, speed soft/1/2), rice_cooker. Use browning for 140–160 °C and steaming for the Varoma.
+- Devices: tools defaults to ["TM7"]. Browning and steaming need TM7 only. TM6/TM5-only recipes may use manual "temp": "varoma".`;
 
 const setting = z
   .object({
     time_s: z.number().int().positive().describe("Duration in seconds"),
-    temp: z.union([z.number(), z.string()]).optional().describe("Temperature in °C; omit for no heat"),
+    temp: z.union([z.number(), z.string()]).optional().describe('Temperature in °C, or "varoma" (TM6/TM5 only); omit for no heat'),
     speed: z.string().describe('"soft" or "0.5" … "10"'),
     reverse: z.boolean().optional().describe("Reverse rotation (stir without chopping)"),
     text: z.string().describe('Label shown in the step, e.g. "3 Sek./Stufe 5"'),
   })
   .strict();
 
+const mode = z
+  .object({
+    name: z.enum(MODE_NAMES),
+    time_s: z.number().positive().optional().describe("Duration in seconds (turbo: 0.5, 1 or 2)"),
+    temp: z.number().optional().describe("browning: 140–160; warm_up: 37–90"),
+    speed: z.string().optional().describe('steaming: "soft", 0.5–5; blend: 6–8; warm_up: "soft", 1, 2'),
+    reverse: z.boolean().optional().describe("steaming only"),
+    power: z.enum(["gentle", "intense"]).optional().describe("browning only, required"),
+    pulses: z.number().int().optional().describe("turbo only, 1–9"),
+    accessory: z.enum(["varoma", "basket", "both"]).optional().describe("steaming only, default varoma"),
+  })
+  .strict();
+
 const part = z.union([
   z.object({ text: z.string() }).strict(),
-  z.object({ ingredient: z.string().describe("Exact ingredient line") }).strict(),
+  z
+    .object({
+      ingredient: z.string().describe("Exact ingredient line"),
+      text: z.string().optional().describe('Chip text shown in the step, e.g. "Zwiebeln"; default: the ingredient line'),
+    })
+    .strict(),
   z.object({ setting }).strict(),
+  z.object({ mode }).strict(),
 ]);
 
 const step = z.object({ parts: z.array(part).min(1) }).strict();
@@ -110,23 +135,28 @@ export function stepToParts(step: RecipeStep): { parts: StepPart[]; other_annota
   let cursor = 0;
   for (const a of [...step.annotations].sort((x, y) => x.position.offset - y.position.offset)) {
     const { offset, length } = a.position;
-    if (offset < cursor || (a.type !== "INGREDIENT" && a.type !== "TTS")) {
+    const mode = a.type === "MODE" ? modeFromAnnotation(a.name, a.data) : undefined;
+    if (offset < cursor || (a.type !== "INGREDIENT" && a.type !== "TTS" && !mode)) {
       other.push(a);
       continue;
     }
     if (offset > cursor) parts.push({ text: step.text.slice(cursor, offset) });
     const covered = step.text.slice(offset, offset + length);
-    if (a.type === "INGREDIENT") {
-      parts.push({ ingredient: String(a.data.description ?? covered) });
+    const data = a.data ?? {};
+    if (mode) {
+      parts.push({ mode });
+    } else if (a.type === "INGREDIENT") {
+      const ingredient = String(data.description ?? covered);
+      parts.push(covered === ingredient ? { ingredient } : { ingredient, text: covered });
     } else {
-      const temperature = a.data.temperature as { value?: unknown } | undefined;
-      const temp = temperature?.value === undefined ? undefined : Number(temperature.value);
+      const value = (data.temperature as { value?: unknown } | undefined)?.value;
+      const temp = value === "varoma" ? "varoma" : value === undefined ? undefined : Number(value);
       parts.push({
         setting: {
-          time_s: Number(a.data.time),
-          speed: String(a.data.speed),
-          ...(temp !== undefined && Number.isFinite(temp) ? { temp } : {}),
-          ...(a.data.direction === "CCW" ? { reverse: true } : {}),
+          time_s: Number(data.time),
+          speed: String(data.speed),
+          ...(temp === "varoma" || (temp !== undefined && Number.isFinite(temp)) ? { temp } : {}),
+          ...(data.direction === "CCW" ? { reverse: true } : {}),
           text: covered,
         },
       });
@@ -180,6 +210,7 @@ export class RateLimitError extends Error {
 
 export function registerTools(server: McpServer, ctx: ToolContext): void {
   const { store } = ctx;
+  const labels = ctx.labels ?? GERMAN;
 
   server.registerTool(
     "create_recipe",
@@ -194,7 +225,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       try {
         ctx.checkRate();
         meta = metadataFields(input);
-        built = buildSteps(input.steps as StepInput[], input.ingredients);
+        built = buildSteps(input.steps as StepInput[], input.ingredients, { labels, tools: input.tools ?? ["TM7"] });
       } catch (e) {
         return fail(describeError(e));
       }
@@ -232,14 +263,16 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
         if ((input.ingredients === undefined) !== (input.steps === undefined)) throw new ValidationError("ingredients and steps must be sent together");
         fields = metadataFields(input);
         if (input.ingredients && input.steps) {
-          const built = buildSteps(input.steps as StepInput[], input.ingredients);
+          // Steps are checked against the devices the recipe is for: the new ones, or the stored ones.
+          const tools = input.tools ?? (await store.getRecipe(input.id)).tools;
+          const built = buildSteps(input.steps as StepInput[], input.ingredients, { labels, tools });
           fields.ingredients = input.ingredients;
           fields.steps = built.steps;
           warnings = built.warnings;
         }
         if (Object.keys(fields).length === 0) throw new ValidationError("Nothing to update");
       } catch (e) {
-        return fail(describeError(e));
+        return fail(describeError(e), e instanceof ValidationError ? {} : { id: input.id });
       }
       try {
         await store.patchRecipe(input.id, fields);

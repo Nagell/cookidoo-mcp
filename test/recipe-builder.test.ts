@@ -23,15 +23,15 @@ function toParts(step: FixtureStep): StepPart[] {
     if (a.position.offset > cursor) parts.push({ text: step.text.slice(cursor, a.position.offset) });
     const covered = step.text.slice(a.position.offset, a.position.offset + a.position.length);
     if (a.type === "INGREDIENT") {
-      parts.push({ ingredient: String(a.data.description) });
+      parts.push({ ingredient: String(a.data!.description) });
     } else {
-      const temperature = a.data.temperature as { value: string } | undefined;
+      const temperature = a.data!.temperature as { value: string } | undefined;
       parts.push({
         setting: {
-          time_s: Number(a.data.time),
-          speed: String(a.data.speed),
+          time_s: Number(a.data!.time),
+          speed: String(a.data!.speed),
           ...(temperature ? { temp: Number(temperature.value) } : {}),
-          ...(a.data.direction === "CCW" ? { reverse: true } : {}),
+          ...(a.data!.direction === "CCW" ? { reverse: true } : {}),
           text: covered,
         },
       });
@@ -95,8 +95,8 @@ describe("validation", () => {
     for (const speed of ["soft", "0.5", "6", "10"]) expect(() => buildSteps([setting({ speed })], ingredients)).not.toThrow();
   });
 
-  it("rejects 140–160 °C in a manual setting (Anbraten mode only)", () => {
-    expectInvalid(() => buildSteps([setting({ temp: 140 })], ingredients), /Anbraten/);
+  it("rejects 140–160 °C in a manual setting (browning mode only)", () => {
+    expectInvalid(() => buildSteps([setting({ temp: 140 })], ingredients), /browning mode/);
     expectInvalid(() => buildSteps([setting({ temp: 160 })], ingredients), /not allowed/);
   });
 
@@ -107,8 +107,8 @@ describe("validation", () => {
     expect(() => buildSteps([setting({ temp: 120, speed: "6", text: "3 Sek./120°C/Stufe 6" })], ingredients)).not.toThrow();
   });
 
-  it("rejects Varoma until the steaming mode exists", () => {
-    expectInvalid(() => buildSteps([setting({ temp: "varoma" })], ingredients), /Varoma is not supported yet/);
+  it("rejects manual Varoma on the TM7 (default device)", () => {
+    expectInvalid(() => buildSteps([setting({ temp: "varoma" })], ingredients), /not available on the TM7/);
   });
 
   it("rejects empty recipes and empty steps", () => {

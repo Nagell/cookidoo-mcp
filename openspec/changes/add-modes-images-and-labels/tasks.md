@@ -5,13 +5,13 @@
 
 ## 1. Labels and modes
 - [x] 1.0 Capture the English editor labels: switch the editor language, save each mode and a few manual settings once, record label text and units (done 2026-11-29 by the editor crawl; see `editor-inventory.md`, English column and "Where the editor's texts come from")
-- [ ] 1.1 `src/labels.ts`: de and en tables (mode names, time units, setting words); select by `COOKIDOO_LOCALE`, German fallback with a startup warning; move v1's symbol words and warnings onto it
+- [x] 1.1 `src/labels.ts`: de and en tables (mode names, time units, setting words); select by `COOKIDOO_LOCALE`, German fallback with a startup warning; move v1's symbol words and warnings onto it
 - [x] 1.2 Check the editor's mixed-time label once (e.g. 90 s) and fix the time formatter
-- [ ] 1.3 `src/modes.ts`: the seven modes per design D1 (ranges, `data` mapping, label template; steaming accessory defaults to varoma; editor time limits per mode; mode times may be fractional, e.g. Turbo 0.5 s, so the whole-seconds rule stays for manual settings only)
-- [ ] 1.4 `buildSteps`: mode parts and chip `text`; one-action warning counts modes
-- [ ] 1.5 `stepToParts`: decode known `MODE` annotations and chip text back into parts
-- [ ] 1.6 Tests: each mode's label and `data` match the captured examples (references §9), each range and time-limit rejection, unknown mode, chip text, round trip, English table
-- [ ] 1.7 Device rules per design D5 in the builder and tools (browning/steaming need TM7 only, manual Varoma only without TM7 with the TM6/TM5 encoding, Varoma counts as heat, manual max 99 min); tests for each scenario
+- [x] 1.3 `src/modes.ts`: the seven modes per design D1 (ranges, `data` mapping, label template; steaming accessory defaults to varoma; editor time limits per mode; mode times may be fractional, e.g. Turbo 0.5 s, so the whole-seconds rule stays for manual settings only)
+- [x] 1.4 `buildSteps`: mode parts and chip `text`; one-action warning counts modes
+- [x] 1.5 `stepToParts`: decode known `MODE` annotations and chip text back into parts
+- [x] 1.6 Tests: each mode's label and `data` match the captured examples (references §9), each range and time-limit rejection, unknown mode, chip text, round trip, English table
+- [x] 1.7 Device rules per design D7 in the builder and tools (browning/steaming need TM7 only, manual Varoma only without TM7 with the TM6/TM5 encoding, Varoma counts as heat, manual max 99 min); tests for each scenario
 
 ## 2. Image
 - [ ] 2.1 Verify the signed upload flow with a throwaway recipe and a local file; record request/response shapes in references

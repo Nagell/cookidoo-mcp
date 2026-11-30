@@ -84,7 +84,7 @@ describe("create_recipe", () => {
     const half = await call(client, "create_recipe", { ...recipe, prep_time_s: 600 });
     expect(half.body.error).toContain("sent together");
     const varoma = await call(client, "create_recipe", { ...recipe, steps: [{ parts: [{ setting: { time_s: 60, temp: "varoma", speed: "1", text: "1 Min./Varoma/Stufe 1" } }] }] });
-    expect(varoma.body.error).toContain("Varoma is not supported yet");
+    expect(varoma.body.error).toContain("not available on the TM7");
     expect(fake.calls).toEqual([]);
   });
 
@@ -152,7 +152,8 @@ describe("update_recipe", () => {
     const res = await call(client, "update_recipe", { id: "r1", ingredients: recipe.ingredients, steps: recipe.steps.slice(0, 1) });
     expect(res.isError).toBe(false);
     expect((res.body.steps as unknown[]).length).toBe(1);
-    expect(fake.calls.map((c) => c.op)).toEqual(["patch", "get"]);
+    // The stored devices are read first, to check the steps against them.
+    expect(fake.calls.map((c) => c.op)).toEqual(["get", "patch", "get"]);
   });
 
   it("refuses steps without ingredients and ingredients without steps", async () => {
