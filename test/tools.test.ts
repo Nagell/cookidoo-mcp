@@ -3,7 +3,8 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CookidooError } from "../src/cookidoo.js";
-import { createRateLimiter, RateLimitError, registerTools } from "../src/tools.js";
+import { ENGLISH } from "../src/labels.js";
+import { createRateLimiter, guide, RateLimitError, registerTools } from "../src/tools.js";
 import { fakeStore } from "./fake-store.js";
 
 async function connect(store = fakeStore().store, checkRate: () => void = () => {}) {
@@ -248,5 +249,19 @@ describe("delete_recipe", () => {
     const res = await call(client, "delete_recipe", { id: "r1", confirm_name: "x" });
     expect(res.body.error).toContain("Too many tool calls");
     expect(fake.calls).toEqual([]);
+  });
+});
+
+describe("tool guide language", () => {
+  it("shows the label convention of the configured language", async () => {
+    const server = new McpServer({ name: "test", version: "0" });
+    registerTools(server, { store: fakeStore().store, checkRate: () => {}, labels: ENGLISH });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "c", version: "0" });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const create = (await client.listTools()).tools.find((t) => t.name === "create_recipe")!;
+    expect(create.description).toContain('"3 sec/speed 5"');
+    expect(create.description).not.toContain("Stufe");
+    expect(guide({ ...ENGLISH, lang: "de" })).toContain('"3 Sek./Stufe 5"');
   });
 });
