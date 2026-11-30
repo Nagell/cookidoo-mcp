@@ -35,7 +35,7 @@
 ## 5. End to end
 - [ ] 5.1 From Claude: create a recipe using every mode, a short chip text and an image; check on cookidoo.de
 - [ ] 5.2 On the TM7: each mode starts with the right values; chips weigh correctly
-- [ ] 5.3 Bump `package.json` to 1.0.0 (the MCP server reports this version) and deploy
+- [x] 5.3 Bump `package.json` to 1.0.0 (the MCP server reports this version) and deploy
 
 ## 6. Refactor and bug check
 - [x] 6.1 Refactor: simplify the code touched by this change and v1 (duplicate helpers, long functions in tools.ts and recipe-builder.ts, naming); behaviour unchanged, all tests green
