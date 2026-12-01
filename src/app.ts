@@ -3,7 +3,7 @@ import type { Labels } from "./i18n/index.js";
 import { handleMcp } from "./mcp/server.js";
 import { mountOAuth, requireBearer, type AuthVariables, type OAuthDeps } from "./oauth.js";
 import type { RecipeStore } from "./cookidoo/client.js";
-import { createRateLimiter } from "./tools.js";
+import { createRateLimiter } from "./http/middleware.js";
 
 export type AppEnv = { Variables: AuthVariables };
 

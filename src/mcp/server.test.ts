@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CookidooError } from "../cookidoo/errors.js";
 import { ENGLISH, GERMAN } from "../i18n/index.js";
 import { RateLimitError } from "../domain/errors.js";
-import { createRateLimiter, guide, registerTools } from "../tools.js";
+import { createRateLimiter } from "../http/middleware.js";
+import { guide } from "./guide.js";
+import { registerTools } from "./server.js";
 import { fakeStore } from "../../test/support/fake-store.js";
 
 async function connect(store = fakeStore().store, checkRate: () => void = () => {}) {

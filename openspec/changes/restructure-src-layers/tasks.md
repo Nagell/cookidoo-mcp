@@ -34,7 +34,7 @@ Pure refactor: no behaviour change. Every step ends with `pnpm -s typecheck` cle
 
 ## 7. mcp
 
-- [ ] 7.1 Create `src/mcp/` (`server.ts`, `guide.ts`, `schemas.ts`, `results.ts`, `tools/<one file per tool>.ts`); delete `src/tools.ts` and `src/mcp.ts`; fix the `package.json` import path in `server.ts`; move `tools.test.ts` to `src/mcp/server.test.ts` and the tool-level image tests to `src/mcp/tools/images.test.ts`; verify typecheck and tests green
+- [x] 7.1 Create `src/mcp/` (`server.ts`, `guide.ts`, `schemas.ts`, `results.ts`, `tools/<one file per tool>.ts`); delete `src/tools.ts` and `src/mcp.ts`; fix the `package.json` import path in `server.ts`; move `tools.test.ts` to `src/mcp/server.test.ts` and the tool-level image tests to `src/mcp/tools/images.test.ts`; verify typecheck and tests green
 
 ## 8. http
 
