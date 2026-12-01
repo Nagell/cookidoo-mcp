@@ -1,11 +1,18 @@
 import { Hono } from "hono";
 import type { Labels } from "../i18n/index.js";
 import { handleMcp } from "../mcp/server.js";
-import { mountOAuth, requireBearer, type AuthVariables, type OAuthDeps } from "./oauth/shared.js";
+import { mountAuthorize } from "./oauth/authorize.js";
+import { mountGoogleCallback } from "./oauth/callback.js";
+import { mountMetadata } from "./oauth/metadata.js";
+import { mountRegister } from "./oauth/register.js";
+import type { AuthVariables, OAuthDeps } from "./oauth/shared.js";
+import { mountToken } from "./oauth/token.js";
 import type { RecipeStore } from "../cookidoo/client.js";
-import { createRateLimiter } from "./middleware.js";
+import { createRateLimiter, requestLog, requireBearer } from "./middleware.js";
 
-export type AppEnv = { Variables: AuthVariables };
+export interface AppEnv {
+  Variables: AuthVariables;
+}
 
 export interface AppDeps extends OAuthDeps {
   store: RecipeStore;
@@ -17,15 +24,13 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   const limit = createRateLimiter();
 
-  // Log method, path (never the query string: it carries codes and state)
-  // and status. No headers, no bodies.
-  app.use(async (c, next) => {
-    const started = Date.now();
-    await next();
-    console.log(JSON.stringify({ method: c.req.method, path: c.req.path, status: c.res.status, ms: Date.now() - started }));
-  });
+  app.use(requestLog);
 
-  mountOAuth(app, deps);
+  mountMetadata(app, deps);
+  mountRegister(app, deps);
+  mountAuthorize(app, deps);
+  mountGoogleCallback(app, deps);
+  mountToken(app, deps);
   app.use("/mcp", requireBearer<AppEnv>(deps.config));
   app.all("/mcp", (c) => {
     const user = c.get("user");
