@@ -4,10 +4,8 @@
 // accepts more, but the editor is the contract the TM7 is known to handle.
 
 import { ValidationError } from "./errors.js";
+import { MODE_NAMES, MODE_SYMBOLS, type ModeName } from "./constants/modes.js";
 import { formatTime, type Labels } from "./labels.js";
-
-export const MODE_NAMES = ["dough", "turbo", "browning", "steaming", "blend", "warm_up", "rice_cooker"] as const;
-export type ModeName = (typeof MODE_NAMES)[number];
 
 export interface ModeInput {
   name: ModeName;
@@ -24,17 +22,6 @@ export interface BuiltMode {
   label: string;
   data?: Record<string, unknown>;
 }
-
-// Private-use characters the editor puts after the mode name.
-export const MODE_SYMBOLS: Record<ModeName, string> = {
-  dough: "",
-  turbo: "",
-  browning: "",
-  steaming: "",
-  blend: "",
-  warm_up: "",
-  rice_cooker: "",
-};
 
 const ACCESSORIES = { varoma: "Varoma", basket: "SimmeringBasket", both: "VaromaAndSimmeringBasket" } as const;
 const POWERS = { gentle: "Gentle", intense: "Intense" } as const;

@@ -2,10 +2,13 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { CookidooError, RECIPE_ID, type CookidooClient, type PatchFields, type Recipe, type RecipeStep } from "./cookidoo.js";
+import { RECIPE_ID, YIELD_UNITS } from "./constants/cookidoo.js";
+import { DEFAULT_DEVICES, DEVICES } from "./constants/devices.js";
+import { MODE_NAMES } from "./constants/modes.js";
+import { CookidooError, type CookidooClient, type PatchFields, type Recipe, type RecipeStep } from "./cookidoo.js";
 import { cookidooImagePath, creditLine, cropSquare, decodeBase64Image, downloadImage, findImages, type FoundImage, type Lookup } from "./images.js";
 import { GERMAN, type Labels } from "./labels.js";
-import { MODE_NAMES, modeFromAnnotation } from "./modes.js";
+import { modeFromAnnotation } from "./modes.js";
 import { buildSteps, ValidationError, type StepInput, type StepPart } from "./recipe-builder.js";
 
 export type RecipeStore = Pick<CookidooClient, "createRecipe" | "patchRecipe" | "getRecipe" | "listRecipes" | "recipeUrl" | "deleteRecipe" | "uploadImage">;
@@ -98,9 +101,6 @@ const step = z.object({ parts: z.array(part).min(1) }).strict();
 
 const recipeId = z.string().regex(RECIPE_ID, "a recipe id from create_recipe, get_recipe or list_recipes");
 
-// Devices the Cookidoo editor offers under "Geräte und Zubehör".
-const DEVICES = ["TM7", "TM6", "TM5"] as const;
-
 const metadata = {
   prep_time_s: z.number().int().nonnegative().optional().describe("Preparation time in seconds; send together with total_time_s"),
   total_time_s: z.number().int().nonnegative().optional().describe("Total time in seconds; send together with prep_time_s"),
@@ -111,8 +111,7 @@ const metadata = {
         .number()
         .positive()
         .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-9, "at most two decimals"),
-      // Units the Cookidoo editor offers (Flasche, Tasse, Glas, Gramm, Becher, Liter, Unze, Portion, Stück, Scheibe).
-      unit: z.enum(["bottle", "cup", "glass", "gram", "jar", "litre", "ounce", "portion", "piece", "slice"]).default("portion"),
+      unit: z.enum(YIELD_UNITS).default("portion"),
     })
     .strict()
     .optional()
@@ -299,7 +298,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       try {
         ctx.checkRate();
         meta = metadataFields(input);
-        built = buildSteps(input.steps as StepInput[], input.ingredients, { labels, tools: input.tools ?? ["TM7"] });
+        built = buildSteps(input.steps as StepInput[], input.ingredients, { labels, tools: input.tools ?? DEFAULT_DEVICES });
       } catch (e) {
         return fail(describeError(e));
       }
@@ -311,7 +310,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       }
       const url = store.recipeUrl(id);
       try {
-        await store.patchRecipe(id, { ingredients: input.ingredients, steps: built.steps, ...meta, tools: meta.tools ?? ["TM7"] });
+        await store.patchRecipe(id, { ingredients: input.ingredients, steps: built.steps, ...meta, tools: meta.tools ?? DEFAULT_DEVICES });
         const warnings = [...built.warnings];
         // The recipe exists now; an image that fails only costs a warning.
         if (input.image) {

@@ -6,6 +6,7 @@ import type { RecipeAnnotation, RecipeStep } from "./cookidoo.js";
 import { ValidationError } from "./errors.js";
 import { GERMAN, type Labels } from "./labels.js";
 import { buildMode, type ModeInput } from "./modes.js";
+import { DEFAULT_DEVICES } from "./constants/devices.js";
 
 export interface SettingInput {
   // Optional: the web editor also saves settings without a time (speed and direction only).
@@ -177,7 +178,7 @@ const TM7_ONLY_MODES = new Set(["browning", "steaming"]);
 
 export function buildSteps(steps: StepInput[], ingredients: string[], options: BuildOptions = {}): BuildResult {
   const labels = options.labels ?? GERMAN;
-  const tools = options.tools ?? ["TM7"];
+  const tools = options.tools ?? DEFAULT_DEVICES;
   if (steps.length === 0) throw new ValidationError("A recipe needs at least one step");
   const known = new Set(ingredients);
   const warnings: string[] = [];

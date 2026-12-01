@@ -9,7 +9,7 @@ Pure refactor: no behaviour change. Every step ends with `pnpm -s typecheck` cle
 
 ## 1. constants and config
 
-- [ ] 1.1 Create `src/constants/` (`devices.ts`, `cookidoo.ts`, `modes.ts`) per design D1/D2 and point the current importers at them; verify typecheck and tests green
+- [x] 1.1 Create `src/constants/` (`devices.ts`, `cookidoo.ts`, `modes.ts`) per design D1/D2 and point the current importers at them; verify typecheck and tests green
 - [ ] 1.2 Move `src/config.ts` to `src/config/env.ts` (git mv first), add `loadCookidooConfig` and `CookidooConfig`, and make `api/index.ts` use it instead of reading `COOKIDOO_*` itself (same lenient defaults); verify typecheck, tests green and `api/index.ts` has no `process.env` reads left (`grep -n process.env api/index.ts`)
 
 ## 2. i18n

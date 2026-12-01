@@ -2,7 +2,7 @@
 // Captured from the editor in German (cookidoo.de, de-DE) and English
 // (cookidoo.co.uk, en-GB); see openspec/changes/add-modes-images-and-labels/editor-inventory.md.
 
-import type { ModeName } from "./modes.js";
+import type { ModeName } from "./constants/modes.js";
 
 export interface Labels {
   lang: "de" | "en";

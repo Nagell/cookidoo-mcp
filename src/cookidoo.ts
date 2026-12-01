@@ -1,33 +1,29 @@
 // Cookidoo client: app-style login and authenticated API requests.
-// Login flow and constants follow miaucl/cookidoo-api (MIT,
-// https://github.com/miaucl/cookidoo-api, cookidoo_api/cookidoo.py and const.py).
+// Login flow follows miaucl/cookidoo-api (MIT, https://github.com/miaucl/cookidoo-api).
 
 import { createHash, randomBytes } from "node:crypto";
-
-const CIAM_BASE_URL = "https://ciam.prod.cookidoo.vorwerk-digital.com";
-const OIDC_DISCOVERY_URL = `${CIAM_BASE_URL}/.well-known/openid-configuration`;
-const CIAM_LOGIN_SRV_URL = `${CIAM_BASE_URL}/login-srv/login`;
-const OAUTH_CLIENT_ID = "mobile-android";
-const OAUTH_REDIRECT_URI = "com.vorwerk.cookidoo://code-grant";
-const OAUTH_SCOPE = "openid profile email offline offline_access";
-// The login is served behind Cloudflare and needs a browser-like User-Agent.
-const LOGIN_USER_AGENT =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
-const EXPIRY_MARGIN_MS = 60_000;
-const MAX_REDIRECTS = 10;
-
-export const FULL_VIEW_ACCEPT = "application/vnd.vorwerk.customer-recipe.full+json";
+import {
+  CIAM_BASE_URL,
+  OIDC_DISCOVERY_URL,
+  CIAM_LOGIN_SRV_URL,
+  OAUTH_CLIENT_ID,
+  OAUTH_REDIRECT_URI,
+  OAUTH_SCOPE,
+  LOGIN_USER_AGENT,
+  EXPIRY_MARGIN_MS,
+  MAX_REDIRECTS,
+  FULL_VIEW_ACCEPT,
+  RECIPE_ID,
+  LOGIN_TIMEOUT_MS,
+  API_TIMEOUT_MS,
+  UPLOAD_TIMEOUT_MS,
+  IMAGE_UPLOAD_URL,
+  IMAGE_UPLOAD_API_KEY,
+  IMAGE_UPLOAD_PRESET,
+  IMAGE_PATH,
+} from "./constants/cookidoo.js";
 
 export type LoginStage = "discovery" | "login-page" | "credentials" | "token" | "refresh";
-
-// Letters, digits, - and _ only: real ids are 26 characters of [0-9A-Z].
-export const RECIPE_ID = /^[A-Za-z0-9_-]{1,64}$/;
-
-// Every outside call gets a timeout, so a stalled answer cannot hold the shared
-// login/refresh lock (and the tools of a warm instance) for Node's default 5 minutes.
-const LOGIN_TIMEOUT_MS = 10_000;
-const API_TIMEOUT_MS = 20_000;
-const UPLOAD_TIMEOUT_MS = 30_000;
 
 async function timed(call: (signal: AbortSignal) => Promise<Response>, ms: number, stage: LoginStage | ImageStage | "api", what: string): Promise<Response> {
   try {
@@ -39,13 +35,6 @@ async function timed(call: (signal: AbortSignal) => Promise<Response>, ms: numbe
 }
 
 export type ImageStage = "image-signature" | "image-upload";
-
-// Image upload as the web editor does it (flow from miaucl/cookidoo-api, MIT:
-// upload_custom_recipe_image): Cookidoo signs the upload, Cloudinary stores it.
-const IMAGE_UPLOAD_URL = "https://api-eu.cloudinary.com/v1_1/vorwerk-users-gc/image/upload";
-const IMAGE_UPLOAD_API_KEY = "993585863591145";
-const IMAGE_UPLOAD_PRESET = "prod-customer-recipe-signed";
-const IMAGE_PATH = /^(?:prod|nonprod)\/img\/customer-recipe\/[A-Za-z0-9_-]+\.(?:bmp|jpe|jpeg|jpg|png)$/;
 
 export class CookidooError extends Error {
   constructor(

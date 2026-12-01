@@ -4,6 +4,7 @@
 import { lookup as dnsLookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
 import sharp from "sharp";
+import { IMAGE_PATH_PATTERN } from "./constants/cookidoo.js";
 import { ValidationError } from "./errors.js";
 import type { Labels } from "./labels.js";
 
@@ -181,7 +182,8 @@ export async function cropSquare(bytes: Uint8Array): Promise<Uint8Array<ArrayBuf
 }
 
 // A Cookidoo image path, or the CDN URL get_recipe returns for it: reuse it without uploading.
+const COOKIDOO_IMAGE_PATH = new RegExp(`(?:^|\\/)(${IMAGE_PATH_PATTERN})$`);
 export function cookidooImagePath(input: string): string | undefined {
-  const m = /(?:^|\/)((?:prod|nonprod)\/img\/customer-recipe\/[A-Za-z0-9_-]+\.(?:bmp|jpe|jpeg|jpg|png))$/.exec(input);
+  const m = COOKIDOO_IMAGE_PATH.exec(input);
   return m?.[1];
 }
