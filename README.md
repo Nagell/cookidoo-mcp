@@ -70,8 +70,8 @@ https://cookidoo-kerngesund-mcp.vercel.app/mcp
 <sub>The instance I host for family and friends: only Google accounts I added can sign in. Running your own fork? Use your own address.</sub>
 
 1. **Download** the skill with the button above.
-2. **Add the skill** in Claude: Plugins → Skills → **Add** → Upload plugin, then pick the file.
-3. **Add the connector** in Claude: Settings → Connectors → Add custom connector, paste the address, keep the defaults and sign in with Google.
+2. **Add the skill** in Claude: Plugins → **Add** → Upload plugin, then pick the file.
+3. **Add the connector** in Claude: Plugins → **Add** → Add custom connector, paste the address, keep the defaults and sign in with Google.
 4. **Cook:** open a new chat and ask, e.g. "Create this recipe in Cookidoo: &lt;link&gt;".
 
 <sub>[What the skill does](skills/cookidoo/SKILL.md) · [Upload not working?](https://support.claude.com/en/articles/12512180-use-skills-in-claude) · [Connector details](#adding-the-connector-in-claude) · [Host your own](#getting-started)</sub>
@@ -209,7 +209,7 @@ Copy the client ID and secret into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
 
 ### Adding the connector in Claude
 
-1. Settings, Connectors, Add custom connector.
+1. Plugins, Add, Add custom connector.
 2. URL: `<PUBLIC_BASE_URL>/mcp`. Leave the OAuth fields empty.
 3. Connect and sign in with Google. An "unverified app" warning is normal in testing mode.
 

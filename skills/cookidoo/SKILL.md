@@ -23,7 +23,7 @@ If the connector is missing, give this guide and stop (or, if the user wants, go
 
 **Set up the connector (once, in the Claude account)**
 1. Get the server address from whoever runs the Cookidoo MCP server. It ends in `/mcp`.
-2. In Claude: **Settings → Connectors → Add custom connector**.
+2. In Claude: **Plugins → Add → Add custom connector**.
 3. Enter the address and tap **Add**. A short loading screen shows while Claude connects to the server.
 4. Change nothing on the following detail screens; tap **Continue** with the defaults.
 5. **Sign in with Google.** Only Google accounts the server owner allowed can sign in.
