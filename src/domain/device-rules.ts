@@ -6,6 +6,7 @@ import { ValidationError } from "./errors.js";
 // Browning and steaming exist only on the TM7 (the TM6/TM5 editor hides them).
 const TM7_ONLY_MODES = new Set(["browning", "steaming"]);
 
+// Refuses a TM7-only mode when the recipe is also for a TM6 or TM5.
 export function assertModeOnDevices(mode: string, tools: readonly string[], at: string): void {
   if (TM7_ONLY_MODES.has(mode) && tools.some((t) => t !== "TM7")) {
     throw new ValidationError(`${at}: the ${mode} mode exists only on the TM7; set tools to ["TM7"]`);

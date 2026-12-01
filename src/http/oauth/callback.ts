@@ -6,6 +6,7 @@ import { isAllowedEmail } from "../../config/env.js";
 import { seal, sign, unseal, type Claims } from "../../auth/tokens.js";
 import { CODE_TTL, NONCE_COOKIE, googleRedirectUri, page, redirectWith, safeEqual, type AuthVariables, type OAuthDeps } from "./shared.js";
 
+// GET /google/callback.
 export function mountGoogleCallback<E extends { Variables: AuthVariables }>(app: Hono<E>, deps: OAuthDeps): void {
   const { config } = deps;
   const googleRedirect = googleRedirectUri(config);

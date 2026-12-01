@@ -3,6 +3,7 @@
 export type LoginStage = "discovery" | "login-page" | "credentials" | "token" | "refresh";
 export type ImageStage = "image-signature" | "image-upload";
 
+// A failed Cookidoo call: the stage (login step, image step or api), HTTP status and a body snippet.
 export class CookidooError extends Error {
   constructor(
     readonly stage: LoginStage | ImageStage | "api",

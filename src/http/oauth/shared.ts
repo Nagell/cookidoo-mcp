@@ -11,6 +11,7 @@ export const CODE_TTL = 60;
 export const PENDING_TTL = 600;
 export const ACCESS_TTL = 3600;
 export const REFRESH_TTL = 30 * 24 * 3600;
+// Unix time in seconds, as JWT claims use it.
 export const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 // Absolute end of a sign-in: refreshing never extends a session past this.
@@ -30,6 +31,7 @@ export interface AuthVariables {
   user: string;
 }
 
+// The URL, or undefined when the text is not one.
 export function parseUrl(value: string): URL | undefined {
   try {
     return new URL(value);
@@ -38,6 +40,7 @@ export function parseUrl(value: string): URL | undefined {
   }
 }
 
+// http://localhost or 127.0.0.1/[::1], which native clients may register with any port.
 export function isLoopback(url: URL): boolean {
   return (
     url.protocol === "http:" &&
@@ -45,6 +48,7 @@ export function isLoopback(url: URL): boolean {
   );
 }
 
+// Claude's callbacks and loopback URIs only; anything else is refused at /register.
 export function isAllowedRedirectUri(uri: string): boolean {
   if (CLAUDE_CALLBACKS.has(uri)) return true;
   const url = parseUrl(uri);
@@ -68,16 +72,19 @@ export function redirectMatches(registered: string[], uri: string): boolean {
   });
 }
 
+// The S256 code challenge for a PKCE verifier.
 export function pkceS256(verifier: string): string {
   return createHash("sha256").update(verifier).digest("base64url");
 }
 
+// Constant-time string comparison for secrets.
 export function safeEqual(a: string, b: string): boolean {
   const x = Buffer.from(a);
   const y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
+// A small HTML page for errors shown to the user in the browser.
 export function page(
   c: Context,
   status: 400 | 403,
@@ -90,6 +97,7 @@ export function page(
   );
 }
 
+// An OAuth error response as JSON.
 export function oauthError(
   c: Context,
   error: string,
@@ -100,6 +108,7 @@ export function oauthError(
   return c.json({ error, error_description: description }, status);
 }
 
+// A redirect back to the client with the given query parameters.
 export function redirectWith(
   uri: string,
   params: Record<string, string | undefined>,
@@ -110,6 +119,7 @@ export function redirectWith(
   return url.toString();
 }
 
+// The redirect URIs a client_id was registered with, or undefined if the id is not ours.
 export async function readClient(
   deps: OAuthDeps,
   clientId: string,

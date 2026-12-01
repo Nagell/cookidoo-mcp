@@ -2,6 +2,7 @@
 
 import type { PatchFields, Recipe, RecipeAnnotation } from "./types.js";
 
+// The value as a plain object, or undefined for anything else (arrays included).
 export function asRecord(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
 }
@@ -21,6 +22,7 @@ function numberOf(value: unknown): number | undefined {
   return typeof value === "number" ? value : undefined;
 }
 
+// The PATCH body Cookidoo expects for the given fields; only fields that are set are sent.
 export function toPatchBody(fields: PatchFields): Record<string, unknown> {
   const body: Record<string, unknown> = {};
   if (fields.ingredients) body.ingredients = fields.ingredients.map((text) => ({ type: "INGREDIENT", text }));
@@ -30,6 +32,7 @@ export function toPatchBody(fields: PatchFields): Record<string, unknown> {
   }
   if (fields.image !== undefined) {
     body.image = fields.image;
+    // Every uploaded image goes with this flag, as the editor sends it.
     body.isImageOwnedByUser = true;
   }
   return body;

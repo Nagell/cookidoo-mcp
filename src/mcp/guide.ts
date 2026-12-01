@@ -2,6 +2,7 @@
 
 import type { Labels } from "../i18n/index.js";
 
+// The conventions block both recipe tools carry in their description, with examples in the label language.
 export function guide(labels: Labels): string {
   const e = labels.examples;
   return `TM7 conventions:

@@ -4,6 +4,7 @@ import { describeError, fail, ok, presentRecipe } from "../results.js";
 import { recipeId } from "../schemas.js";
 import type { ToolContext } from "../server.js";
 
+// The get_recipe tool.
 export function registerGetRecipe(server: McpServer, ctx: ToolContext): void {
   const { store } = ctx;
   server.registerTool(

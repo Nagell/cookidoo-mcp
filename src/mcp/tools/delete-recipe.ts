@@ -5,6 +5,7 @@ import { describeError, fail, ok } from "../results.js";
 import { recipeId } from "../schemas.js";
 import type { ToolContext } from "../server.js";
 
+// The delete_recipe tool.
 export function registerDeleteRecipe(server: McpServer, ctx: ToolContext): void {
   const { store } = ctx;
   server.registerTool(

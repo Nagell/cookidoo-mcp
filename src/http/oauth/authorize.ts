@@ -6,6 +6,7 @@ import { setCookie } from "hono/cookie";
 import { seal } from "../../auth/tokens.js";
 import { NONCE_COOKIE, PENDING_TTL, googleRedirectUri, page, readClient, redirectMatches, redirectWith, type AuthVariables, type OAuthDeps } from "./shared.js";
 
+// GET /authorize.
 export function mountAuthorize<E extends { Variables: AuthVariables }>(app: Hono<E>, deps: OAuthDeps): void {
   const { config } = deps;
   const googleRedirect = googleRedirectUri(config);

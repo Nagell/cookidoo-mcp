@@ -28,6 +28,7 @@ const GOOGLE_JWKS = createRemoteJWKSet(
   new URL("https://www.googleapis.com/oauth2/v3/certs"),
 );
 
+// Google sign-in for /authorize: the authorize URL with a nonce, and the code exchange that checks the ID token.
 export function createGoogleAuth(config: AuthConfig): GoogleAuth {
   return {
     authorizeUrl({ state, nonce, redirectUri }) {

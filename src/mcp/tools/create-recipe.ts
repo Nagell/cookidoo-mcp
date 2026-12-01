@@ -7,6 +7,7 @@ import { describeError, fail, ok, reason } from "../results.js";
 import { createSchema } from "../schemas.js";
 import type { ToolContext } from "../server.js";
 
+// The create_recipe tool.
 export function registerCreateRecipe(server: McpServer, ctx: ToolContext, labels: Labels): void {
   const { store } = ctx;
   server.registerTool(

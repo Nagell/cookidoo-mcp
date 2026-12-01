@@ -3,6 +3,7 @@ import { z } from "zod";
 import { describeError, fail, ok } from "../results.js";
 import type { ToolContext } from "../server.js";
 
+// The list_recipes tool.
 export function registerListRecipes(server: McpServer, ctx: ToolContext): void {
   const { store } = ctx;
   server.registerTool(

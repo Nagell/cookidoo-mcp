@@ -5,6 +5,7 @@ import { isAllowedEmail } from "../../config/env.js";
 import { sign, unseal, type Claims } from "../../auth/tokens.js";
 import { SESSION_MAX, issueTokens, nowSeconds, oauthError, pkceS256, safeEqual, type AuthVariables, type OAuthDeps } from "./shared.js";
 
+// POST /token.
 export function mountToken<E extends { Variables: AuthVariables }>(app: Hono<E>, deps: OAuthDeps): void {
   const { config } = deps;
   app.post("/token", async (c) => {
@@ -51,6 +52,9 @@ export function mountToken<E extends { Variables: AuthVariables }>(app: Hono<E>,
       return c.json(await issueTokens(deps, claims.email, clientId));
     }
 
+    // Refresh tokens are stateless and not single-use: each refresh issues a new pair, the old
+    // token stays valid until it expires, and the allowlist is checked again. To revoke access,
+    // remove the email or rotate AUTH_SECRET.
     if (grantType === "refresh_token") {
       const refreshToken = field("refresh_token");
       if (!refreshToken)

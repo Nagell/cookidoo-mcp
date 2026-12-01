@@ -16,6 +16,7 @@ import { CookidooError, timed } from "./errors.js";
 import { asRecord, normalizeRecipe, snippet, toPatchBody } from "./normalize.js";
 import type { PatchFields, Recipe, RecipeSummary } from "./types.js";
 
+// Created Recipes API of one Cookidoo account (country and locale from the config).
 export class CookidooClient {
   private readonly session: CiamSession;
 
@@ -119,12 +120,14 @@ export class CookidooClient {
   // DELETE is used only by deleteRecipe, which deletes one recipe by id.
   private async request(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, opts: { body?: unknown; accept?: string } = {}): Promise<{ status: number; data: unknown }> {
     let res = await this.send(method, path, opts, await this.session.accessToken());
+    // The cached token can be rejected before it expires (a login elsewhere, say): renew once and resend.
     if (res.status === 401) {
       await this.session.renew();
       res = await this.send(method, path, opts, await this.session.accessToken());
     }
     const text = await res.text();
     if (!res.ok) {
+      // Cookidoo reports failed text moderation only in the error body text.
       const moderated = /moderation/i.test(text);
       throw new CookidooError(
         "api",

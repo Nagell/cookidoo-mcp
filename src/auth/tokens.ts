@@ -29,6 +29,7 @@ export interface TokenOptions {
 
 export type Claims = JWTPayload & Record<string, unknown>;
 
+// Signing and encryption keys from AUTH_SECRET (HKDF), so one secret drives every token.
 export function deriveKeys(secret: string): Keys {
   // Node's base64 decoder silently skips characters outside the alphabet, so a long
   // passphrase could pass a byte count. Require real base64 (it must round-trip) of at
@@ -62,6 +63,7 @@ function checkType(payload: Claims, typ: TokenType): Claims {
   return payload;
 }
 
+// A signed token (JWS) of one type; verify() rejects it as any other type.
 export function sign(
   keys: Keys,
   typ: TokenType,
@@ -74,6 +76,7 @@ export function sign(
   ).sign(keys.sign);
 }
 
+// Checks signature, type, expiry and optional audience/issuer; returns the claims.
 export async function verify(
   keys: Keys,
   typ: TokenType,
@@ -88,6 +91,7 @@ export async function verify(
   return checkType(payload as Claims, typ);
 }
 
+// An encrypted token (JWE) for values Claude must carry but not read (codes, refresh tokens).
 export function seal(
   keys: Keys,
   typ: TokenType,
@@ -103,6 +107,7 @@ export function seal(
   ).encrypt(keys.enc);
 }
 
+// Decrypts and checks a sealed token of one type; returns the claims.
 export async function unseal(
   keys: Keys,
   typ: TokenType,

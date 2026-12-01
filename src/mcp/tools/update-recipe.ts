@@ -9,6 +9,7 @@ import { describeError, fail, ok, presentRecipe, reason } from "../results.js";
 import { updateSchema } from "../schemas.js";
 import type { ToolContext } from "../server.js";
 
+// The update_recipe tool.
 export function registerUpdateRecipe(server: McpServer, ctx: ToolContext, labels: Labels): void {
   const { store } = ctx;
   server.registerTool(

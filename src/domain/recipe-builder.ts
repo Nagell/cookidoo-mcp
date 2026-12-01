@@ -168,6 +168,7 @@ function mismatchWarnings(s: SettingInput, where: string, original = s.text): st
   return out;
 }
 
+// Builds Cookidoo steps (text plus annotations) and warnings; throws ValidationError on bad input.
 export function buildSteps(steps: StepInput[], ingredients: string[], options: BuildOptions = {}): BuildResult {
   const labels = options.labels ?? GERMAN;
   const tools = options.tools ?? DEFAULT_DEVICES;
@@ -188,6 +189,8 @@ export function buildSteps(steps: StepInput[], ingredients: string[], options: B
         }
         const chip = part.text ?? part.ingredient;
         if (chip.trim() === "") throw new ValidationError(`${at}: chip text must not be empty`);
+        // Offsets and lengths are UTF-16 code units, which is what String.length counts;
+        // the Thermomix symbols are single BMP private-use characters, so each counts as 1.
         annotations.push({ type: "INGREDIENT", data: { description: part.ingredient }, position: { offset: text.length, length: chip.length } });
         text += chip;
       } else if ("mode" in part) {
@@ -219,6 +222,7 @@ export function buildSteps(steps: StepInput[], ingredients: string[], options: B
 export function stepToParts(step: RecipeStep): { parts: StepPart[]; other_annotations?: unknown[] } {
   const parts: StepPart[] = [];
   const other: unknown[] = [];
+  // Same units as buildSteps: UTF-16 code units, so slicing step.text matches the offsets.
   let cursor = 0;
   for (const a of [...step.annotations].sort((x, y) => x.position.offset - y.position.offset)) {
     const { offset, length } = a.position;

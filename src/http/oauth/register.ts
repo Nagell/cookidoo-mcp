@@ -4,6 +4,7 @@ import type { Hono } from "hono";
 import { sign } from "../../auth/tokens.js";
 import { isAllowedRedirectUri, oauthError, type AuthVariables, type OAuthDeps } from "./shared.js";
 
+// POST /register.
 export function mountRegister<E extends { Variables: AuthVariables }>(app: Hono<E>, deps: OAuthDeps): void {
   const { config } = deps;
   // Stateless DCR: the client_id is a signed record of the redirect URIs.

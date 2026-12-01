@@ -4,6 +4,7 @@ import { findImages } from "../../services/images.js";
 import { fail, ok, reason } from "../results.js";
 import type { ToolContext } from "../server.js";
 
+// The find_image tool.
 export function registerFindImage(server: McpServer, ctx: ToolContext): void {
   server.registerTool(
     "find_image",

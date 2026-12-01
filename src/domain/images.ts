@@ -38,6 +38,7 @@ export function creditLine(image: Partial<FoundImage>, labels: Labels): string |
 
 // A Cookidoo image path, or the CDN URL get_recipe returns for it: reuse it without uploading.
 const COOKIDOO_IMAGE_PATH = new RegExp(`(?:^|\\/)(${IMAGE_PATH_PATTERN})$`);
+// The Cookidoo image path in the input, if it is one (bare path or CDN URL).
 export function cookidooImagePath(input: string): string | undefined {
   const m = COOKIDOO_IMAGE_PATH.exec(input);
   return m?.[1];

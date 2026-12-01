@@ -17,6 +17,7 @@ const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const FREE_LICENSES = ["cc0", "pdm", "by", "by-sa"];
 const NC_LICENSES = ["by-nc", "by-nc-sa"];
 
+// Up to 5 openly licensed photos from Openverse; non-commercial licenses only when allowed.
 export async function findImages(query: string, allowNc = false): Promise<FoundImage[]> {
   const url = new URL("https://api.openverse.org/v1/images/");
   url.searchParams.set("q", query);
@@ -78,6 +79,7 @@ export async function downloadImage(input: string, lookup: Lookup = defaultLooku
   let url = new URL(input);
   const host = url.host;
   const signal = AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS);
+  // Each hop is checked again: a public host must not redirect the download to an internal one.
   for (let hop = 0; ; hop++) {
     await assertPublicHttps(url, lookup);
     const res = await fetch(url, { redirect: "manual", signal, headers: { Accept: "image/jpeg,image/png,image/webp" } });
@@ -121,6 +123,7 @@ async function readCapped(res: Response): Promise<Uint8Array<ArrayBuffer>> {
   return out;
 }
 
+// Bytes from base64 data (with or without a data: prefix), at most 10 MB.
 export function decodeBase64Image(input: string): Uint8Array<ArrayBuffer> {
   const raw = input.replace(/^data:image\/[a-z+]+;base64,/i, "").replace(/\s+/g, "");
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(raw)) throw new ValidationError("Image must be an https URL, base64 data or a find_image result");

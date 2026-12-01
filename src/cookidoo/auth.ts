@@ -54,6 +54,7 @@ function base64url(buf: Buffer): string {
   return buf.toString("base64url");
 }
 
+// The CIAM login form carries a requestId the credentials POST must send back.
 export function extractRequestId(html: string): string | undefined {
   const match =
     /<input[^>]*name=["']requestId["'][^>]*value=["']([^"']+)["']/i.exec(html) ??
@@ -61,6 +62,7 @@ export function extractRequestId(html: string): string | undefined {
   return match?.[1];
 }
 
+// One Cookidoo login per instance: tokens are cached while the instance is warm.
 export class CiamSession {
   private tokens: Tokens | undefined;
   private oidc: OidcConfig | undefined;
@@ -109,6 +111,9 @@ export class CiamSession {
 
   private async login(): Promise<void> {
     const oidc = await this.discovery();
+    // fetch keeps no cookies across redirects, so the login follows each hop by hand
+    // (redirect: "manual") and carries the CIAM session cookies per host in this jar.
+    // Every hop is pinned to the expected hosts (assertLoginPageOrigin, assertCiamOrigin).
     const jar = new CookieJar();
     const verifier = base64url(randomBytes(48));
     const challenge = base64url(createHash("sha256").update(verifier).digest());
@@ -221,6 +226,8 @@ export class CiamSession {
   private applyTokens(payload: Record<string, unknown>, stage: LoginStage): void {
     const accessToken = payload.access_token;
     if (typeof accessToken !== "string") throw new CookidooError(stage, 200, "Unexpected token response");
+    // A refresh response may omit the refresh token: keep the previous one.
+    // Without expires_in, assume 12 hours (43200 s).
     const refreshToken = typeof payload.refresh_token === "string" ? payload.refresh_token : this.tokens?.refreshToken;
     const expiresIn = typeof payload.expires_in === "number" ? payload.expires_in : 43200;
     this.tokens = { accessToken, refreshToken, expiresAt: Date.now() + expiresIn * 1000 };

@@ -3,6 +3,7 @@
 import type { Context, Hono } from "hono";
 import type { AuthVariables, OAuthDeps } from "./shared.js";
 
+// The two .well-known metadata routes Claude reads first.
 export function mountMetadata<E extends { Variables: AuthVariables }>(app: Hono<E>, deps: OAuthDeps): void {
   const { config } = deps;
   const protectedResource = (c: Context) =>

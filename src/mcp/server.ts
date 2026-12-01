@@ -14,6 +14,7 @@ import { registerListRecipes } from "./tools/list-recipes.js";
 import { registerFindImage } from "./tools/find-image.js";
 import { registerDeleteRecipe } from "./tools/delete-recipe.js";
 
+// One MCP request: a new server with the six tools, answered as JSON.
 export async function handleMcp(request: Request, ctx: ToolContext): Promise<Response> {
   const server = new McpServer({ name: "cookidoo-mcp", version: pkg.version });
   registerTools(server, ctx);

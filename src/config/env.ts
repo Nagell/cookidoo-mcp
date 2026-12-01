@@ -22,6 +22,7 @@ export interface CookidooConfig {
   locale: string;
 }
 
+// OAuth settings from the environment; a missing variable stops startup.
 export function loadAuthConfig(
   env: NodeJS.ProcessEnv = process.env,
 ): AuthConfig {
@@ -41,6 +42,7 @@ export function loadAuthConfig(
   };
 }
 
+// Only the emails in ALLOWED_EMAILS may use the server (case-insensitive).
 export function isAllowedEmail(
   config: AuthConfig,
   email: unknown,

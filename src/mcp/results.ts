@@ -5,6 +5,7 @@ import type { Recipe } from "../cookidoo/types.js";
 import { RateLimitError, ValidationError } from "../domain/errors.js";
 import { stepToParts } from "../domain/recipe-builder.js";
 
+// A recipe as get_recipe and update_recipe return it, with steps as parts Claude can send back.
 export function presentRecipe(recipe: Recipe, url: string) {
   return {
     id: recipe.id,
@@ -22,14 +23,17 @@ export function presentRecipe(recipe: Recipe, url: string) {
   };
 }
 
+// A successful tool result as pretty JSON.
 export function ok(value: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }] };
 }
 
+// A failed tool result: the error text plus any ids Claude needs to fix it.
 export function fail(message: string, extra: Record<string, unknown> = {}) {
   return { isError: true, content: [{ type: "text" as const, text: JSON.stringify({ error: message, ...extra }, null, 2) }] };
 }
 
+// The error text Claude sees; unknown errors stay "Unexpected error" so internals never leak.
 export function describeError(e: unknown): string {
   if (e instanceof ValidationError) return e.message;
   if (e instanceof CookidooError) {

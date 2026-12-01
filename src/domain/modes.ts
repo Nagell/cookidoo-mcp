@@ -62,6 +62,7 @@ function label(m: ModeInput, labels: Labels, value?: string): string {
   return value === undefined ? head : `${head}/${value}`;
 }
 
+// Checks a mode against the editor's limits and returns its label and annotation data.
 export function buildMode(m: ModeInput, labels: Labels, where: string): BuiltMode {
   switch (m.name) {
     case "dough": {

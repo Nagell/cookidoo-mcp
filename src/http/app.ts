@@ -18,6 +18,7 @@ export interface AppDeps extends OAuthDeps {
   labels?: ToolContext["labels"];
 }
 
+// The whole HTTP app: request log, OAuth routes, and /mcp behind the bearer check and rate limit.
 export function createApp(deps: AppDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   const limit = createRateLimiter();
