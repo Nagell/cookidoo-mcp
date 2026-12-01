@@ -4,18 +4,14 @@
 // recipe image and prints what Cookidoo reads back. The recipe is left in place.
 
 import { readFileSync } from "node:fs";
-import { CookidooClient } from "../src/cookidoo.js";
+import { loadCookidooConfig } from "../src/config/env.js";
+import { CookidooClient } from "../src/cookidoo/client.js";
 
 const file = process.argv[2];
 if (!file) throw new Error("Usage: image-probe.ts <file.jpg|file.png>");
 const contentType = file.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
 
-const client = new CookidooClient({
-  email: process.env.COOKIDOO_EMAIL ?? "",
-  password: process.env.COOKIDOO_PASSWORD ?? "",
-  country: process.env.COOKIDOO_COUNTRY ?? "de",
-  locale: process.env.COOKIDOO_LOCALE ?? "de-DE",
-});
+const client = new CookidooClient(loadCookidooConfig());
 
 const id = await client.createRecipe("COOKIDOO Image Probe");
 console.log("created", id, client.recipeUrl(id));

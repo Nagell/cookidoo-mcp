@@ -99,7 +99,7 @@ Yield units: bottle, cup, glass, gram, jar, litre, ounce, portion, piece, slice.
 - [![Vitest][Vitest]][Vitest-url]
 - [![Vercel][Vercel]][Vercel-url]
 
-Plus [jose](https://github.com/panva/jose) for the tokens. Source lives in `src/` (`app.ts`, `oauth.ts`, `google.ts`, `crypto.ts`, `config.ts`, `cookidoo.ts`, `recipe-builder.ts`, `tools.ts`, `mcp.ts`), the Vercel entry point is `api/index.ts`, tests are in `test/`. Only `public/` is served statically.
+Plus [jose](https://github.com/panva/jose) for the tokens. Source lives in `src/`, one folder per layer: `http/` (Hono app and OAuth routes), `mcp/` (server and one file per tool), `services/` (recipe and image work), `domain/` (modes, device rules and the step builder), `cookidoo/` (login and API client), `auth/` (tokens and Google sign-in), `config/`, `constants/` and `i18n/` (one file per label language). The Vercel entry point is `api/index.ts`. Tests sit next to the code they test, shared helpers in `test/support/`. Only `public/` is served statically.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
