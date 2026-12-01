@@ -1,7 +1,7 @@
 // Vercel entry point: every route is rewritten here (see vercel.json).
 
 import { handle } from "hono/vercel";
-import { createApp } from "../src/app.js";
+import { createApp } from "../src/http/app.js";
 import { loadAuthConfig, loadCookidooConfig } from "../src/config/env.js";
 import { CookidooClient } from "../src/cookidoo/client.js";
 import { createGoogleAuth } from "../src/auth/google.js";

@@ -1,10 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/app.js";
-import { loadAuthConfig, type AuthConfig } from "../src/config/env.js";
-import { deriveKeys } from "../src/auth/tokens.js";
-import type { GoogleAuth, GoogleIdentity } from "../src/auth/google.js";
-import { fakeStore } from "./support/fake-store.js";
+import { createApp } from "../app.js";
+import { loadAuthConfig, type AuthConfig } from "../../config/env.js";
+import { deriveKeys } from "../../auth/tokens.js";
+import type { GoogleAuth, GoogleIdentity } from "../../auth/google.js";
+import { fakeStore } from "../../../test/support/fake-store.js";
 
 const BASE = "https://mcp.example.test";
 const CALLBACK = "https://claude.ai/api/mcp/auth_callback";
