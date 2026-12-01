@@ -60,7 +60,7 @@ function fakeCookidoo(opts: FakeOptions = {}) {
     if (url.host === "cookidoo.de") {
       calls.api++;
       if (opts.api) return opts.api(req, calls.api);
-      return Response.json({ recipeId: "r1", recipeContent: { name: "Test" } });
+      return Response.json({ recipeId: "r1", recipeContent: { name: "Test" }, items: [] });
     }
     if (url.host === "api-eu.cloudinary.com" && opts.cloudinary) return opts.cloudinary(req);
     throw new Error(`unexpected fetch ${url.href}`);
@@ -89,7 +89,7 @@ describe("authentication", () => {
   });
 
   it("refreshes once on 401 and retries the call once", async () => {
-    const fake = fakeCookidoo({ api: (_req, n) => (n === 1 ? new Response("expired", { status: 401 }) : Response.json({ recipeId: "r1" })) });
+    const fake = fakeCookidoo({ api: (_req, n) => (n === 1 ? new Response("expired", { status: 401 }) : Response.json({ recipeId: "r1", recipeContent: { name: "Test" }, items: [] })) });
     const recipe = await new CookidooClient(cfg).getRecipe("r1");
     expect(recipe.id).toBe("r1");
     expect(fake.calls.refresh).toBe(1);
@@ -97,7 +97,7 @@ describe("authentication", () => {
   });
 
   it("falls back to one full login when the refresh is rejected", async () => {
-    const fake = fakeCookidoo({ refreshOk: false, api: (_req, n) => (n === 1 ? new Response("expired", { status: 401 }) : Response.json({ recipeId: "r1" })) });
+    const fake = fakeCookidoo({ refreshOk: false, api: (_req, n) => (n === 1 ? new Response("expired", { status: 401 }) : Response.json({ recipeId: "r1", recipeContent: { name: "Test" }, items: [] })) });
     await new CookidooClient(cfg).getRecipe("r1");
     expect(fake.calls.refresh).toBe(1);
     expect(fake.calls.codeGrant).toBe(2);
@@ -294,7 +294,7 @@ describe("normalizeRecipe", () => {
 
 describe("image upload", () => {
   const signed = (req: Request) =>
-    new URL(req.url).pathname.endsWith("/image/signature") ? Response.json({ signature: "sig-1" }) : Response.json({ recipeId: "r1" });
+    new URL(req.url).pathname.endsWith("/image/signature") ? Response.json({ signature: "sig-1" }) : Response.json({ recipeId: "r1", recipeContent: { name: "Test" }, items: [] });
 
   it("signs with Cookidoo, uploads to Cloudinary and returns the image path", async () => {
     const seen: { signature?: unknown; form?: Record<string, string> } = {};
@@ -364,7 +364,7 @@ describe("recipe paths", () => {
 describe("timeouts", () => {
   it("gives every outside call a timeout signal", async () => {
     const fake = fakeCookidoo({
-      api: (req) => (new URL(req.url).pathname.endsWith("/image/signature") ? Response.json({ signature: "s" }) : Response.json({ recipeId: "r1" })),
+      api: (req) => (new URL(req.url).pathname.endsWith("/image/signature") ? Response.json({ signature: "s" }) : Response.json({ recipeId: "r1", recipeContent: { name: "Test" }, items: [] })),
       cloudinary: () => Response.json({ public_id: "prod/img/customer-recipe/abc", format: "jpg" }),
     });
     const client = new CookidooClient(cfg);
@@ -381,5 +381,26 @@ describe("timeouts", () => {
     expect(err).toBeInstanceOf(CookidooError);
     expect(err).toMatchObject({ stage: "api", status: 0 });
     expect((err as Error).message).toMatch(/GET created-recipes\/de-DE\/r1 did not answer within 20 s/);
+  });
+});
+
+describe("answers that are not what was asked for", () => {
+  it("fails loudly instead of reading them as empty", async () => {
+    fakeCookidoo({ api: () => new Response("<html>Just a moment…</html>", { status: 200, headers: { "content-type": "text/html" } }) });
+    await expect(new CookidooClient(cfg).listRecipes()).rejects.toThrow(/something other than JSON/);
+
+    fakeCookidoo({ api: () => new Response(null, { status: 302, headers: { location: "https://cookidoo.de/profile/de-DE/login" } }) });
+    await expect(new CookidooClient(cfg).getRecipe("r1")).rejects.toThrow(/failed \(302\)/);
+
+    fakeCookidoo({ api: () => Response.json({ meta: {} }) });
+    await expect(new CookidooClient(cfg).listRecipes()).rejects.toThrow(/without an items list/);
+
+    fakeCookidoo({ api: () => Response.json({ error: "x" }) });
+    await expect(new CookidooClient(cfg).getRecipe("r1")).rejects.toThrow(/without recipe content/);
+  });
+
+  it("still accepts an empty 204 answer to a PATCH", async () => {
+    fakeCookidoo({ api: () => new Response(null, { status: 204 }) });
+    await expect(new CookidooClient(cfg).patchRecipe("r1", { hints: "x" })).resolves.toBeUndefined();
   });
 });

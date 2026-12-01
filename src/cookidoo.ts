@@ -190,13 +190,18 @@ export class CookidooClient {
 
   async getRecipe(id: string): Promise<Recipe> {
     const { data } = await this.request("GET", this.recipePath(id), { accept: FULL_VIEW_ACCEPT });
+    const body = asRecord(data);
+    if (!body || !(asRecord(body.recipeContent) || "instructions" in body || "recipeInstructions" in body)) {
+      throw new CookidooError("api", 200, `The recipe ${id} came back without recipe content`);
+    }
     return normalizeRecipe(data, id);
   }
 
   async listRecipes(): Promise<{ items: RecipeSummary[]; limit?: number }> {
     const { data } = await this.request("GET", `created-recipes/${this.cfg.locale}`, { accept: FULL_VIEW_ACCEPT });
     const body = asRecord(data);
-    const items = Array.isArray(body?.items) ? body.items : [];
+    if (!Array.isArray(body?.items)) throw new CookidooError("api", 200, "The recipe list came back without an items list");
+    const items = body.items;
     const limit = asRecord(body?.meta)?.recipeLimit;
     return {
       items: items.map((raw) => {
@@ -228,11 +233,12 @@ export class CookidooClient {
         moderated,
       );
     }
-    let data: unknown = text;
+    // A 2xx that is not JSON (a login or challenge page, say) must not read as "nothing there".
+    let data: unknown;
     try {
       data = text ? JSON.parse(text) : undefined;
     } catch {
-      // keep raw text
+      throw new CookidooError("api", res.status, `${method} ${path} answered with something other than JSON`, snippet(text));
     }
     return { status: res.status, data };
   }
@@ -245,7 +251,8 @@ export class CookidooClient {
     if (opts.body !== undefined) headers["Content-Type"] = "application/json";
     const url = `${this.baseUrl}/${path.replace(/^\//, "")}`;
     const body = opts.body === undefined ? undefined : JSON.stringify(opts.body);
-    return timed((signal) => fetch(url, { method, headers, body, signal }), API_TIMEOUT_MS, "api", `${method} ${path}`);
+    // No silent redirects: a redirect to a login page would otherwise come back as a 200 page.
+    return timed((signal) => fetch(url, { method, headers, body, redirect: "manual", signal }), API_TIMEOUT_MS, "api", `${method} ${path}`);
   }
 
   private async ensureToken(): Promise<void> {
