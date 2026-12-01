@@ -282,6 +282,8 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
     return { path: await store.uploadImage(await cropSquare(bytes), "image/jpeg") };
   }
 
+  // Credit lines written by creditLine(), in either label language.
+  const isCreditLine = (line: string) => /^(Bild|Image): /.test(line);
   const withCredit = (hints: string[], credit?: string) => (credit && !hints.includes(credit) ? [...hints, credit] : hints).join("\n");
 
   server.registerTool(
@@ -363,9 +365,15 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
           }
         }
         if (input.image) {
+          // A new image replaces the old image's credit line (or removes it when the new one needs none).
           const { path, credit } = await prepareImage(input.image);
           fields.image = path;
-          if (credit) fields.hints = withCredit(input.hints ?? (await store.getRecipe(input.id)).hints?.split("\n") ?? [], credit);
+          const hints = input.hints ?? (await store.getRecipe(input.id)).hints?.split("\n") ?? [];
+          if (credit || hints.some(isCreditLine)) fields.hints = withCredit(hints.filter((line) => !isCreditLine(line)), credit);
+        } else if (input.hints) {
+          // Same image, new tips: keep the stored image credit, a license may require it.
+          const stored = (await store.getRecipe(input.id)).hints?.split("\n").filter(isCreditLine) ?? [];
+          fields.hints = [...input.hints, ...stored.filter((line) => !input.hints!.includes(line))].join("\n");
         }
         if (Object.keys(fields).length === 0) throw new ValidationError("Nothing to update");
       } catch (e) {

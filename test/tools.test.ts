@@ -168,7 +168,7 @@ describe("update_recipe", () => {
   it("patches metadata alone", async () => {
     const { fake, client } = await withRecipe();
     await call(client, "update_recipe", { id: "r1", hints: ["Quelle: x"], yield: { value: 6 } });
-    expect(fake.calls[0]?.fields).toEqual({ hints: "Quelle: x", yield: { value: 6, unitText: "portion" } });
+    expect(fake.calls.filter((c) => c.op === "patch")[0]?.fields).toEqual({ hints: "Quelle: x", yield: { value: 6, unitText: "portion" } });
     await call(client, "update_recipe", { id: "r1", tools: ["TM7"] });
     // A device change reads the stored steps first to check them against the new devices.
     expect(fake.calls.filter((c) => c.op === "patch").at(-1)?.fields).toEqual({ tools: ["TM7"] });
@@ -306,5 +306,21 @@ describe("update_recipe with new devices only", () => {
     expect((await call(client, "update_recipe", { id: "r1", tools: ["TM6", "TM5"] })).isError).toBe(false);
     const id = await fake.store.createRecipe("empty");
     expect((await call(client, "update_recipe", { id, tools: ["TM5"] })).isError).toBe(false);
+  });
+});
+
+describe("image credit lines", () => {
+  it("keeps the stored credit on a hints-only update, and replaces it when the image changes", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    await call(client, "create_recipe", recipe);
+    fake.recipes.get("r1")!.hints = 'Quelle: Oma\nBild: "Soup" von Bo, CC BY 4.0';
+
+    await call(client, "update_recipe", { id: "r1", hints: ["Quelle: Chefkoch"] });
+    expect(fake.recipes.get("r1")!.hints).toBe('Quelle: Chefkoch\nBild: "Soup" von Bo, CC BY 4.0');
+
+    // A Cookidoo image path needs no credit: the old credit goes, the other tips stay.
+    await call(client, "update_recipe", { id: "r1", image: "prod/img/customer-recipe/new.jpg" });
+    expect(fake.recipes.get("r1")!.hints).toBe("Quelle: Chefkoch");
   });
 });
