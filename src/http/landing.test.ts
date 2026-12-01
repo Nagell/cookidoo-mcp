@@ -34,6 +34,8 @@ describe("info page", () => {
     expect(html).toContain('href="https://github.com/someone/cookidoo-fork"');
     expect(html).toContain("Eigenen Connector hinzufügen");
     expect(html).toContain("Add custom connector");
+    expect(html).toContain('data-set-lang="de"');
+    expect(html).toContain('data-set-lang="en"');
   });
 
   it("needs REPO_URL, so a fork cannot link to someone else's repository by accident", () => {
