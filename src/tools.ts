@@ -5,7 +5,7 @@ import { z } from "zod";
 import { RECIPE_ID, YIELD_UNITS } from "./constants/cookidoo.js";
 import { DEFAULT_DEVICES, DEVICES } from "./constants/devices.js";
 import { MODE_NAMES } from "./constants/modes.js";
-import { CookidooError, type CookidooClient, type PatchFields, type Recipe } from "./cookidoo.js";
+import { CookidooError, type CookidooClient, type PatchFields, type Recipe } from "./cookidoo/client.js";
 import { cookidooImagePath, creditLine, type FoundImage } from "./domain/images.js";
 import { cropSquare, decodeBase64Image, downloadImage, findImages, type Lookup } from "./images.js";
 import { ENGLISH, GERMAN, type Labels } from "./i18n/index.js";

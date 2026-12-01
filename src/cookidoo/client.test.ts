@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CookidooClient, CookidooError, normalizeRecipe } from "../src/cookidoo.js";
+import { CookidooClient, CookidooError, normalizeRecipe } from "./client.js";
 
 const CIAM = "https://ciam.prod.cookidoo.vorwerk-digital.com";
 const cfg = { email: "me@example.com", password: "s3cret-pass", country: "de", locale: "de-DE" };

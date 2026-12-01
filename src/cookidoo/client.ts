@@ -21,8 +21,8 @@ import {
   IMAGE_UPLOAD_API_KEY,
   IMAGE_UPLOAD_PRESET,
   IMAGE_PATH,
-} from "./constants/cookidoo.js";
-import type { CookidooConfig } from "./config/env.js";
+} from "../constants/cookidoo.js";
+import type { CookidooConfig } from "../config/env.js";
 
 export type LoginStage = "discovery" | "login-page" | "credentials" | "token" | "refresh";
 

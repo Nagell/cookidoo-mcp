@@ -2,7 +2,7 @@
 // The caller writes all text; the server only computes positions (UTF-16
 // code units, which is what JS string indices are) and validates values.
 
-import type { RecipeAnnotation, RecipeStep } from "../cookidoo.js";
+import type { RecipeAnnotation, RecipeStep } from "../cookidoo/client.js";
 import { ValidationError } from "./errors.js";
 import { GERMAN, type Labels } from "../i18n/index.js";
 import { assertManualVaroma, assertModeOnDevices, varomaTemperature } from "./device-rules.js";

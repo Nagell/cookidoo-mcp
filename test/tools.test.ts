@@ -2,7 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CookidooError } from "../src/cookidoo.js";
+import { CookidooError } from "../src/cookidoo/client.js";
 import { ENGLISH, GERMAN } from "../src/i18n/index.js";
 import { RateLimitError } from "../src/domain/errors.js";
 import { createRateLimiter, guide, registerTools } from "../src/tools.js";

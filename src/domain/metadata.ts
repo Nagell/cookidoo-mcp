@@ -1,6 +1,6 @@
 // Recipe metadata (times, devices, yield, hints) checked and mapped to the PATCH fields.
 
-import type { PatchFields } from "../cookidoo.js";
+import type { PatchFields } from "../cookidoo/client.js";
 import type { Device } from "../constants/devices.js";
 import type { YIELD_UNITS } from "../constants/cookidoo.js";
 import { ValidationError } from "./errors.js";
