@@ -350,6 +350,17 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
           fields.ingredients = input.ingredients;
           fields.steps = built.steps;
           warnings = built.warnings;
+        } else if (input.tools) {
+          // New devices, old steps: the stored steps must still be valid on the new devices
+          // (e.g. no browning on a TM6, no manual Varoma on a TM7). The editor rewrites steps
+          // on a device switch; here the caller has to send fitting steps instead.
+          const stored = await store.getRecipe(input.id);
+          if (stored.steps.length > 0) try {
+            buildSteps(stored.steps.map((step) => ({ parts: stepToParts(step).parts })), stored.ingredients, { labels, tools: input.tools });
+          } catch (e) {
+            if (!(e instanceof ValidationError)) throw e;
+            throw new ValidationError(`The stored steps do not fit ${input.tools.join(", ")}: ${e.message}. Send ingredients and steps that fit, together with tools.`);
+          }
         }
         if (input.image) {
           const { path, credit } = await prepareImage(input.image);

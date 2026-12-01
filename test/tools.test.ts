@@ -170,7 +170,8 @@ describe("update_recipe", () => {
     await call(client, "update_recipe", { id: "r1", hints: ["Quelle: x"], yield: { value: 6 } });
     expect(fake.calls[0]?.fields).toEqual({ hints: "Quelle: x", yield: { value: 6, unitText: "portion" } });
     await call(client, "update_recipe", { id: "r1", tools: ["TM7"] });
-    expect(fake.calls[2]?.fields).toEqual({ tools: ["TM7"] });
+    // A device change reads the stored steps first to check them against the new devices.
+    expect(fake.calls.filter((c) => c.op === "patch").at(-1)?.fields).toEqual({ tools: ["TM7"] });
   });
 
   it("rejects a rename and an empty update", async () => {
@@ -276,5 +277,34 @@ describe("recipe ids", () => {
       expect((await call(client, "update_recipe", { id, hints: ["x"] })).isError).toBe(true);
     }
     expect(fake.calls).toEqual([]);
+  });
+});
+
+describe("update_recipe with new devices only", () => {
+  const steaming = { ...recipe, steps: [{ parts: [{ text: "Garen " }, { mode: { name: "steaming", time_s: 600, speed: "1" } }] }] };
+  const varoma = { ...recipe, tools: ["TM6"], steps: [{ parts: [{ text: "Garen " }, { setting: { time_s: 600, temp: "varoma", speed: "1", text: "10 Min./Varoma/Stufe 1" } }] }] };
+
+  it("refuses devices the stored steps do not fit, before writing", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    await call(client, "create_recipe", steaming);
+    const before = fake.calls.filter((c) => c.op === "patch").length;
+    const res = await call(client, "update_recipe", { id: "r1", tools: ["TM6"] });
+    expect(res.isError).toBe(true);
+    expect(res.body.error).toMatch(/stored steps do not fit TM6.*steaming mode exists only on the TM7/);
+    expect(fake.calls.filter((c) => c.op === "patch").length).toBe(before);
+
+    await call(client, "create_recipe", varoma);
+    const back = await call(client, "update_recipe", { id: "r2", tools: ["TM7"] });
+    expect(back.body.error).toMatch(/manual Varoma is not available on the TM7/);
+  });
+
+  it("allows devices the stored steps fit, and recipes without steps", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    await call(client, "create_recipe", recipe);
+    expect((await call(client, "update_recipe", { id: "r1", tools: ["TM6", "TM5"] })).isError).toBe(false);
+    const id = await fake.store.createRecipe("empty");
+    expect((await call(client, "update_recipe", { id, tools: ["TM5"] })).isError).toBe(false);
   });
 });
