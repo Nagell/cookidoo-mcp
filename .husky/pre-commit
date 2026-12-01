@@ -1,0 +1,5 @@
+# Rebuild the skill download when its source is part of this commit, from the staged files,
+# and add it to the same commit.
+if git diff --cached --name-only -- skills/cookidoo/ | grep -q .; then
+  python3 scripts/pack-skill.py --index && git add skills/cookidoo.skill
+fi

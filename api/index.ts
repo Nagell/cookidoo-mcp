@@ -1,22 +1,17 @@
 // Vercel entry point: every route is rewritten here (see vercel.json).
 
 import { handle } from "hono/vercel";
-import { createApp } from "../src/app.js";
-import { loadAuthConfig } from "../src/config.js";
-import { CookidooClient } from "../src/cookidoo.js";
-import { createGoogleAuth } from "../src/google.js";
-import { labelsFor } from "../src/labels.js";
+import { createApp } from "../src/http/app.js";
+import { loadAuthConfig, loadCookidooConfig } from "../src/config/env.js";
+import { CookidooClient } from "../src/cookidoo/client.js";
+import { createGoogleAuth } from "../src/auth/google.js";
+import { labelsFor } from "../src/i18n/index.js";
 
 const config = loadAuthConfig();
+const cookidoo = loadCookidooConfig();
 // Module-level: the Cookidoo token stays cached while the instance is warm.
-const locale = process.env.COOKIDOO_LOCALE ?? "de-DE";
-const store = new CookidooClient({
-  email: process.env.COOKIDOO_EMAIL ?? "",
-  password: process.env.COOKIDOO_PASSWORD ?? "",
-  country: process.env.COOKIDOO_COUNTRY ?? "de",
-  locale,
-});
-const app = createApp({ config, google: createGoogleAuth(config), store, labels: labelsFor(locale) });
+const store = new CookidooClient(cookidoo);
+const app = createApp({ config, google: createGoogleAuth(config), store, labels: labelsFor(cookidoo.locale) });
 const handler = handle(app);
 
 export const GET = handler;

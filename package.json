@@ -10,7 +10,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "prepare": "husky"
+    "prepare": "husky",
+    "skill:pack": "python3 scripts/pack-skill.py"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

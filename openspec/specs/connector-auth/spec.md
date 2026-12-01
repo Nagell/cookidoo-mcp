@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change add-cookidoo-mcp-server. Update Purpose after archive.
+How Claude connects to the server: a stateless OAuth 2.1 authorization server (metadata, dynamic client registration, PKCE) that signs users in with Google, lets only allowlisted emails through and protects `/mcp` with bearer tokens.
 
 ## Requirements
 
