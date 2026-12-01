@@ -4,7 +4,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CookidooError } from "../src/cookidoo.js";
 import { ENGLISH, GERMAN } from "../src/i18n/index.js";
-import { createRateLimiter, guide, RateLimitError, registerTools } from "../src/tools.js";
+import { RateLimitError } from "../src/domain/errors.js";
+import { createRateLimiter, guide, registerTools } from "../src/tools.js";
 import { fakeStore } from "./support/fake-store.js";
 
 async function connect(store = fakeStore().store, checkRate: () => void = () => {}) {

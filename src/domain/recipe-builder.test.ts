@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { toPatchBody, type RecipeAnnotation } from "../cookidoo.js";
-import { buildSteps, ValidationError, type StepInput } from "./recipe-builder.js";
-import { stepToParts } from "../tools.js";
+import { ValidationError } from "./errors.js";
+import { buildSteps, stepToParts, type StepInput } from "./recipe-builder.js";
 
 interface FixtureStep {
   type: string;

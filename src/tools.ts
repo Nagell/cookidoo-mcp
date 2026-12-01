@@ -5,11 +5,13 @@ import { z } from "zod";
 import { RECIPE_ID, YIELD_UNITS } from "./constants/cookidoo.js";
 import { DEFAULT_DEVICES, DEVICES } from "./constants/devices.js";
 import { MODE_NAMES } from "./constants/modes.js";
-import { CookidooError, type CookidooClient, type PatchFields, type Recipe, type RecipeStep } from "./cookidoo.js";
-import { cookidooImagePath, creditLine, cropSquare, decodeBase64Image, downloadImage, findImages, type FoundImage, type Lookup } from "./images.js";
+import { CookidooError, type CookidooClient, type PatchFields, type Recipe } from "./cookidoo.js";
+import { cookidooImagePath, creditLine, type FoundImage } from "./domain/images.js";
+import { cropSquare, decodeBase64Image, downloadImage, findImages, type Lookup } from "./images.js";
 import { ENGLISH, GERMAN, type Labels } from "./i18n/index.js";
-import { modeFromAnnotation } from "./domain/modes.js";
-import { buildSteps, ValidationError, type StepInput, type StepPart } from "./domain/recipe-builder.js";
+import { RateLimitError, ValidationError } from "./domain/errors.js";
+import { metadataFields } from "./domain/metadata.js";
+import { buildSteps, stepToParts, type StepInput } from "./domain/recipe-builder.js";
 
 export type RecipeStore = Pick<CookidooClient, "createRecipe" | "patchRecipe" | "getRecipe" | "listRecipes" | "recipeUrl" | "deleteRecipe" | "uploadImage">;
 
@@ -135,62 +137,7 @@ const updateSchema = z
   })
   .strict();
 
-type Metadata = Pick<z.infer<typeof createSchema>, "prep_time_s" | "total_time_s" | "yield" | "hints" | "tools">;
 type ImageInput = NonNullable<z.infer<typeof createSchema>["image"]>;
-
-function metadataFields(m: Metadata): PatchFields {
-  const fields: PatchFields = {};
-  if ((m.prep_time_s === undefined) !== (m.total_time_s === undefined)) throw new ValidationError("prep_time_s and total_time_s must be sent together");
-  if (m.prep_time_s !== undefined && m.total_time_s !== undefined) {
-    if (m.prep_time_s > m.total_time_s) throw new ValidationError("prep_time_s must not exceed total_time_s");
-    fields.prepTime = m.prep_time_s;
-    fields.cookTime = m.total_time_s - m.prep_time_s;
-    fields.totalTime = m.total_time_s;
-  }
-  if (m.tools) fields.tools = [...new Set(m.tools)];
-  if (m.yield) fields.yield = { value: m.yield.value, unitText: m.yield.unit };
-  if (m.hints) fields.hints = m.hints.join("\n");
-  return fields;
-}
-
-// Inverse of buildSteps, so Claude can read a recipe and send it back edited.
-export function stepToParts(step: RecipeStep): { parts: StepPart[]; other_annotations?: unknown[] } {
-  const parts: StepPart[] = [];
-  const other: unknown[] = [];
-  let cursor = 0;
-  for (const a of [...step.annotations].sort((x, y) => x.position.offset - y.position.offset)) {
-    const { offset, length } = a.position;
-    const mode = a.type === "MODE" ? modeFromAnnotation(a.name, a.data) : undefined;
-    if (offset < cursor || (a.type !== "INGREDIENT" && a.type !== "TTS" && !mode)) {
-      other.push(a);
-      continue;
-    }
-    if (offset > cursor) parts.push({ text: step.text.slice(cursor, offset) });
-    const covered = step.text.slice(offset, offset + length);
-    const data = a.data ?? {};
-    if (mode) {
-      parts.push({ mode });
-    } else if (a.type === "INGREDIENT") {
-      const ingredient = String(data.description ?? covered);
-      parts.push(covered === ingredient ? { ingredient } : { ingredient, text: covered });
-    } else {
-      const value = (data.temperature as { value?: unknown } | undefined)?.value;
-      const temp = value === "varoma" ? "varoma" : value === undefined ? undefined : Number(value);
-      parts.push({
-        setting: {
-          ...(data.time !== undefined ? { time_s: Number(data.time) } : {}),
-          speed: String(data.speed),
-          ...(temp === "varoma" || (temp !== undefined && Number.isFinite(temp)) ? { temp } : {}),
-          ...(data.direction === "CCW" ? { reverse: true } : {}),
-          text: covered,
-        },
-      });
-    }
-    cursor = offset + length;
-  }
-  if (cursor < step.text.length) parts.push({ text: step.text.slice(cursor) });
-  return other.length ? { parts, other_annotations: other } : { parts };
-}
 
 function presentRecipe(recipe: Recipe, url: string) {
   return {
@@ -232,13 +179,6 @@ function describeError(e: unknown): string {
 function reason(e: unknown): string {
   if (e instanceof ValidationError || e instanceof CookidooError || e instanceof RateLimitError) return describeError(e);
   return e instanceof Error ? e.message : String(e);
-}
-
-export class RateLimitError extends Error {
-  constructor(retryAfterSeconds: number) {
-    super(`Too many tool calls. Try again in ${retryAfterSeconds} seconds.`);
-    this.name = "RateLimitError";
-  }
 }
 
 export function registerTools(server: McpServer, ctx: ToolContext): void {

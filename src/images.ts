@@ -4,29 +4,16 @@
 import { lookup as dnsLookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
 import sharp from "sharp";
-import { IMAGE_PATH_PATTERN } from "./constants/cookidoo.js";
+import { cleanText, type FoundImage } from "./domain/images.js";
 import { ValidationError } from "./domain/errors.js";
-import type { Labels } from "./i18n/index.js";
 
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT_MS = 10_000;
 const MAX_REDIRECTS = 3;
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
-export interface FoundImage {
-  url: string;
-  title?: string;
-  creator?: string;
-  license: string;
-  license_version?: string;
-  license_url?: string;
-  source?: string;
-}
-
 const FREE_LICENSES = ["cc0", "pdm", "by", "by-sa"];
 const NC_LICENSES = ["by-nc", "by-nc-sa"];
-// Public domain needs no credit; every CC "by" license does.
-const NO_CREDIT = new Set(["cc0", "pdm"]);
 
 export async function findImages(query: string, allowNc = false): Promise<FoundImage[]> {
   const url = new URL("https://api.openverse.org/v1/images/");
@@ -49,26 +36,6 @@ export async function findImages(query: string, allowNc = false): Promise<FoundI
       license_url: str(r.license_url),
       source: str(r.foreign_landing_url),
     }));
-}
-
-// The credit line CC licenses require (title, author, source, license); undefined for public domain.
-// Uploader-written text (titles, names): one line, no control characters, at most 120 characters.
-function cleanText(value: string): string | undefined {
-  const one = value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim();
-  return one ? (one.length > 120 ? `${one.slice(0, 119)}…` : one) : undefined;
-}
-
-export function creditLine(image: Partial<FoundImage>, labels: Labels): string | undefined {
-  image = { ...image, title: image.title && cleanText(image.title), creator: image.creator && cleanText(image.creator) };
-  if (!image.license || NO_CREDIT.has(image.license)) return undefined;
-  const license = `CC ${image.license.toUpperCase()}${image.license_version ? ` ${image.license_version}` : ""}`;
-  const w = labels.credit;
-  const parts = [
-    `${w.image}: ${image.title ? `"${image.title}"` : w.photo}${image.creator ? ` ${w.by} ${image.creator}` : ""}`,
-    image.license_url ? `${license} (${image.license_url})` : license,
-  ];
-  if (image.source) parts.push(`${w.source}: ${image.source}`);
-  return parts.join(", ");
 }
 
 // Addresses that are not public (IANA special-purpose registries). BlockList also matches
@@ -181,9 +148,3 @@ export async function cropSquare(bytes: Uint8Array): Promise<Uint8Array<ArrayBuf
   }
 }
 
-// A Cookidoo image path, or the CDN URL get_recipe returns for it: reuse it without uploading.
-const COOKIDOO_IMAGE_PATH = new RegExp(`(?:^|\\/)(${IMAGE_PATH_PATTERN})$`);
-export function cookidooImagePath(input: string): string | undefined {
-  const m = COOKIDOO_IMAGE_PATH.exec(input);
-  return m?.[1];
-}

@@ -18,7 +18,7 @@ Pure refactor: no behaviour change. Every step ends with `pnpm -s typecheck` cle
 
 ## 3. domain
 
-- [ ] 3.1 Create `src/domain/` (`errors.ts` incl. `RateLimitError`, `modes.ts`, `device-rules.ts`, `recipe-builder.ts` with `stepToParts`, `metadata.ts`, `images.ts` for the pure image helpers) per the move map (design D2); move `modes.test.ts` and `recipe-builder.test.ts` next to them; verify typecheck, tests green, and `grep -rn "fetch(\|from \"\.\./cookidoo" src/domain` finds no I/O or client imports (only `import type` from `cookidoo/types.ts`)
+- [x] 3.1 Create `src/domain/` (`errors.ts` incl. `RateLimitError`, `modes.ts`, `device-rules.ts`, `recipe-builder.ts` with `stepToParts`, `metadata.ts`, `images.ts` for the pure image helpers) per the move map (design D2); move `modes.test.ts` and `recipe-builder.test.ts` next to them; verify typecheck, tests green, and `grep -rn "fetch(\|from \"\.\./cookidoo" src/domain` finds no I/O or client imports (only `import type` from `cookidoo/types.ts`)
 
 ## 4. cookidoo
 

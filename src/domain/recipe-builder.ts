@@ -5,7 +5,8 @@
 import type { RecipeAnnotation, RecipeStep } from "../cookidoo.js";
 import { ValidationError } from "./errors.js";
 import { GERMAN, type Labels } from "../i18n/index.js";
-import { buildMode, type ModeInput } from "./modes.js";
+import { assertManualVaroma, assertModeOnDevices, varomaTemperature } from "./device-rules.js";
+import { buildMode, modeFromAnnotation, type ModeInput } from "./modes.js";
 import { DEFAULT_DEVICES } from "../constants/devices.js";
 
 export interface SettingInput {
@@ -35,8 +36,6 @@ export interface BuildResult {
   steps: RecipeStep[];
   warnings: string[];
 }
-
-export { ValidationError };
 
 // Manual settings in the editor: 37, 40–120 in 5° steps, 98; Varoma only on TM6/TM5. 140–160 °C exists only in the browning mode.
 const ALLOWED_TEMPS = new Set<number>([37, 98, ...range(40, 120, 5)]);
@@ -92,10 +91,7 @@ function settingData(s: SettingInput, where: string, tools: readonly string[]): 
   if (s.time_s !== undefined && s.time_s > MAX_MANUAL_S) throw new ValidationError(`${where}: time_s ${s.time_s} is longer than the Cookidoo editor's 99 minutes (${MAX_MANUAL_S} s)`);
   const varoma = typeof s.temp === "string" && s.temp.trim().toLowerCase() === "varoma";
   if (typeof s.temp === "string" && !varoma) throw new ValidationError(`${where}: temperature must be a number (${ALLOWED_TEMPS_TEXT})`);
-  // The TM7 editor offers no manual Varoma (only the steaming mode); TM6 and TM5 do.
-  if (varoma && tools.includes("TM7")) {
-    throw new ValidationError(`${where}: manual Varoma is not available on the TM7; use the steaming mode, or set tools to TM6/TM5 only`);
-  }
+  if (varoma) assertManualVaroma(tools, where);
   if (typeof s.temp === "number" && !ALLOWED_TEMPS.has(s.temp)) throw new ValidationError(`${where}: temperature ${s.temp} °C is not allowed; use ${ALLOWED_TEMPS_TEXT}`);
   const speed = normalizeSpeed(String(s.speed));
   if (!speed) throw new ValidationError(`${where}: speed "${s.speed}" is not allowed; use ${ALLOWED_SPEEDS_TEXT}`);
@@ -104,8 +100,7 @@ function settingData(s: SettingInput, where: string, tools: readonly string[]): 
     throw new ValidationError(`${where}: speed ${speed} with heat is not allowed; the Cookidoo web editor disables speeds above 6 when a temperature is set`);
   }
   const data: Record<string, unknown> = { ...(s.time_s !== undefined ? { time: s.time_s } : {}), speed };
-  // Varoma as the editor writes it: with "C" when a TM6 is selected, without a unit for TM5 only.
-  if (varoma) data.temperature = tools.includes("TM6") ? { value: "varoma", unit: "C" } : { value: "varoma" };
+  if (varoma) data.temperature = varomaTemperature(tools);
   else if (s.temp !== undefined) data.temperature = { value: String(s.temp), unit: "C" };
   if (s.reverse) data.direction = "CCW";
   return data;
@@ -173,9 +168,6 @@ function mismatchWarnings(s: SettingInput, where: string, original = s.text): st
   return out;
 }
 
-// Browning and steaming exist only on the TM7 (the TM6/TM5 editor hides them).
-const TM7_ONLY_MODES = new Set(["browning", "steaming"]);
-
 export function buildSteps(steps: StepInput[], ingredients: string[], options: BuildOptions = {}): BuildResult {
   const labels = options.labels ?? GERMAN;
   const tools = options.tools ?? DEFAULT_DEVICES;
@@ -199,9 +191,7 @@ export function buildSteps(steps: StepInput[], ingredients: string[], options: B
         annotations.push({ type: "INGREDIENT", data: { description: part.ingredient }, position: { offset: text.length, length: chip.length } });
         text += chip;
       } else if ("mode" in part) {
-        if (TM7_ONLY_MODES.has(part.mode.name) && tools.some((t) => t !== "TM7")) {
-          throw new ValidationError(`${at}: the ${part.mode.name} mode exists only on the TM7; set tools to ["TM7"]`);
-        }
+        assertModeOnDevices(part.mode.name, tools, at);
         const mode = buildMode(part.mode, labels, at);
         annotations.push({ type: "MODE", name: part.mode.name, ...(mode.data ? { data: mode.data } : {}), position: { offset: text.length, length: mode.label.length } });
         text += mode.label;
@@ -223,4 +213,43 @@ export function buildSteps(steps: StepInput[], ingredients: string[], options: B
     return { text, annotations };
   });
   return { steps: built, warnings };
+}
+
+// Inverse of buildSteps, so Claude can read a recipe and send it back edited.
+export function stepToParts(step: RecipeStep): { parts: StepPart[]; other_annotations?: unknown[] } {
+  const parts: StepPart[] = [];
+  const other: unknown[] = [];
+  let cursor = 0;
+  for (const a of [...step.annotations].sort((x, y) => x.position.offset - y.position.offset)) {
+    const { offset, length } = a.position;
+    const mode = a.type === "MODE" ? modeFromAnnotation(a.name, a.data) : undefined;
+    if (offset < cursor || (a.type !== "INGREDIENT" && a.type !== "TTS" && !mode)) {
+      other.push(a);
+      continue;
+    }
+    if (offset > cursor) parts.push({ text: step.text.slice(cursor, offset) });
+    const covered = step.text.slice(offset, offset + length);
+    const data = a.data ?? {};
+    if (mode) {
+      parts.push({ mode });
+    } else if (a.type === "INGREDIENT") {
+      const ingredient = String(data.description ?? covered);
+      parts.push(covered === ingredient ? { ingredient } : { ingredient, text: covered });
+    } else {
+      const value = (data.temperature as { value?: unknown } | undefined)?.value;
+      const temp = value === "varoma" ? "varoma" : value === undefined ? undefined : Number(value);
+      parts.push({
+        setting: {
+          ...(data.time !== undefined ? { time_s: Number(data.time) } : {}),
+          speed: String(data.speed),
+          ...(temp === "varoma" || (temp !== undefined && Number.isFinite(temp)) ? { temp } : {}),
+          ...(data.direction === "CCW" ? { reverse: true } : {}),
+          text: covered,
+        },
+      });
+    }
+    cursor = offset + length;
+  }
+  if (cursor < step.text.length) parts.push({ text: step.text.slice(cursor) });
+  return other.length ? { parts, other_annotations: other } : { parts };
 }

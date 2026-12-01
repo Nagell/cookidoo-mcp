@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { normalizeRecipe, toPatchBody } from "../cookidoo.js";
 import { ENGLISH, formatTime, GERMAN, labelsFor } from "../i18n/index.js";
 import { buildMode, type ModeInput } from "./modes.js";
-import { buildSteps, ValidationError, type StepInput } from "./recipe-builder.js";
-import { stepToParts } from "../tools.js";
+import { ValidationError } from "./errors.js";
+import { buildSteps, stepToParts, type StepInput } from "./recipe-builder.js";
 
 const ingredients = ["100g Wasser", "200 g Mehl", "2 Zwiebeln, halbiert"];
 const step = (...parts: StepInput["parts"]): StepInput => ({ parts });
