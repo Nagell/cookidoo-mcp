@@ -219,6 +219,7 @@ The second one needs web search turned on in Claude. Claude finds and converts t
 - Photos from a link are fetched over https only, from public hosts only, with a 10 MB cap and no redirects to other hosts.
 - Stateless: no database. OAuth 2.1 with dynamic client registration and PKCE (S256), tokens are signed with `AUTH_SECRET`.
 - Rotating `AUTH_SECRET` invalidates every client ID and token and signs everyone out.
+- A sign-in lasts at most 90 days, however often Claude refreshes it; then Claude asks you to sign in again.
 - No secrets in logs.
 - Rate limit: 20 tool calls per 10 minutes per user.
 - The Cookidoo login uses the app-style flow (authorization code + PKCE against Vorwerk's CIAM, client `mobile-android`) with your email and password from the env vars. The token is cached in memory only.

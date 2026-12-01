@@ -256,6 +256,24 @@ describe("refresh and revocation", () => {
     expect((await listTools(app, next.access_token)).status).toBe(200);
   });
 
+  it("ends a sign-in after 90 days, however often it is refreshed", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { app } = setup();
+    const id = await clientId(app);
+    let rt = (await tokens(app, id)).refresh_token;
+    const day = 24 * 3600 * 1000;
+    for (let i = 0; i < 3; i++) {
+      vi.setSystemTime(Date.now() + 29 * day);
+      const res = await token(app, { grant_type: "refresh_token", refresh_token: rt, client_id: id });
+      expect(res.status, `refresh ${i + 1}`).toBe(200);
+      rt = ((await res.json()) as { refresh_token: string }).refresh_token;
+    }
+    vi.setSystemTime(Date.now() + 4 * day); // day 91
+    const late = await token(app, { grant_type: "refresh_token", refresh_token: rt, client_id: id });
+    expect(late.status).toBe(400);
+    expect(await late.text()).toMatch(/invalid_grant/);
+  });
+
   it("invalidates client_id, codes and tokens when AUTH_SECRET rotates", async () => {
     const { app } = setup();
     const id = await clientId(app);

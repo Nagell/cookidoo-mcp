@@ -13,6 +13,10 @@ const CODE_TTL = 60;
 const PENDING_TTL = 600;
 const ACCESS_TTL = 3600;
 const REFRESH_TTL = 30 * 24 * 3600;
+const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+// Absolute end of a sign-in: refreshing never extends a session past this.
+const SESSION_MAX = 90 * 24 * 3600;
 const NONCE_COOKIE = "oauth_nonce";
 const CLAUDE_CALLBACKS = new Set([
   "https://claude.ai/api/mcp/auth_callback",
@@ -119,7 +123,8 @@ async function readClient(
   }
 }
 
-async function issueTokens(deps: OAuthDeps, email: string, clientId: string) {
+// sessionEnd: unix seconds after which this sign-in's refresh tokens stop working.
+async function issueTokens(deps: OAuthDeps, email: string, clientId: string, sessionEnd = nowSeconds() + SESSION_MAX) {
   const { config } = deps;
   const accessToken = await sign(
     config.keys,
@@ -134,8 +139,8 @@ async function issueTokens(deps: OAuthDeps, email: string, clientId: string) {
   const refreshToken = await seal(
     config.keys,
     "rt",
-    { sub: email, client_id: clientId },
-    { ttlSeconds: REFRESH_TTL },
+    { sub: email, client_id: clientId, session_end: sessionEnd },
+    { ttlSeconds: Math.max(1, Math.min(REFRESH_TTL, sessionEnd - nowSeconds())) },
   );
   return {
     access_token: accessToken,
@@ -440,8 +445,12 @@ export function mountOAuth<E extends { Variables: AuthVariables }>(
         );
       if (!isAllowedEmail(config, claims.sub))
         return oauthError(c, "invalid_grant", "User is no longer allowed");
+      // Tokens from before session_end existed start their 90 days now.
+      const sessionEnd = typeof claims.session_end === "number" ? claims.session_end : nowSeconds() + SESSION_MAX;
+      if (sessionEnd <= nowSeconds())
+        return oauthError(c, "invalid_grant", "Session expired, sign in again");
       return c.json(
-        await issueTokens(deps, claims.sub, String(claims.client_id)),
+        await issueTokens(deps, claims.sub, String(claims.client_id), sessionEnd),
       );
     }
 
