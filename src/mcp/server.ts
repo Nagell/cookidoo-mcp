@@ -3,8 +3,8 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import pkg from "../package.json" with { type: "json" };
-import { registerTools, type ToolContext } from "./tools.js";
+import pkg from "../../package.json" with { type: "json" };
+import { registerTools, type ToolContext } from "../tools.js";
 
 export async function handleMcp(request: Request, ctx: ToolContext): Promise<Response> {
   const server = new McpServer({ name: "cookidoo-mcp", version: pkg.version });

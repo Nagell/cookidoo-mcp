@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { Labels } from "./i18n/index.js";
-import { handleMcp } from "./mcp.js";
+import { handleMcp } from "./mcp/server.js";
 import { mountOAuth, requireBearer, type AuthVariables, type OAuthDeps } from "./oauth.js";
 import type { RecipeStore } from "./cookidoo/client.js";
 import { createRateLimiter } from "./tools.js";

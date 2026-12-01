@@ -2,11 +2,11 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CookidooError } from "../src/cookidoo/errors.js";
-import { ENGLISH, GERMAN } from "../src/i18n/index.js";
-import { RateLimitError } from "../src/domain/errors.js";
-import { createRateLimiter, guide, registerTools } from "../src/tools.js";
-import { fakeStore } from "./support/fake-store.js";
+import { CookidooError } from "../cookidoo/errors.js";
+import { ENGLISH, GERMAN } from "../i18n/index.js";
+import { RateLimitError } from "../domain/errors.js";
+import { createRateLimiter, guide, registerTools } from "../tools.js";
+import { fakeStore } from "../../test/support/fake-store.js";
 
 async function connect(store = fakeStore().store, checkRate: () => void = () => {}) {
   const server = new McpServer({ name: "test", version: "0" });
