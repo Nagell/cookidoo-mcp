@@ -2,7 +2,8 @@ import { Hono } from "hono";
 import type { Labels } from "./i18n/index.js";
 import { handleMcp } from "./mcp.js";
 import { mountOAuth, requireBearer, type AuthVariables, type OAuthDeps } from "./oauth.js";
-import { createRateLimiter, type RecipeStore } from "./tools.js";
+import type { RecipeStore } from "./cookidoo/client.js";
+import { createRateLimiter } from "./tools.js";
 
 export type AppEnv = { Variables: AuthVariables };
 

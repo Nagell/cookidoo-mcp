@@ -22,7 +22,7 @@ Pure refactor: no behaviour change. Every step ends with `pnpm -s typecheck` cle
 
 ## 4. cookidoo
 
-- [ ] 4.1 Split `src/cookidoo.ts` into `src/cookidoo/errors.ts`, `types.ts`, `normalize.ts`, `auth.ts` (CIAM session), `client.ts` (recipe API, `RecipeStore`); move `cookidoo.test.ts` to `src/cookidoo/client.test.ts` (normalize cases to `normalize.test.ts`); verify typecheck and tests green
+- [x] 4.1 Split `src/cookidoo.ts` into `src/cookidoo/errors.ts`, `types.ts`, `normalize.ts`, `auth.ts` (CIAM session), `client.ts` (recipe API, `RecipeStore`); move `cookidoo.test.ts` to `src/cookidoo/client.test.ts` (normalize cases to `normalize.test.ts`); verify typecheck and tests green
 
 ## 5. auth
 

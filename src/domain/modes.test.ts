@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeRecipe, toPatchBody } from "../cookidoo/client.js";
+import { normalizeRecipe, toPatchBody } from "../cookidoo/normalize.js";
 import { ENGLISH, formatTime, GERMAN, labelsFor } from "../i18n/index.js";
 import { buildMode, type ModeInput } from "./modes.js";
 import { ValidationError } from "./errors.js";

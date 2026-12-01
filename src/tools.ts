@@ -5,15 +5,15 @@ import { z } from "zod";
 import { RECIPE_ID, YIELD_UNITS } from "./constants/cookidoo.js";
 import { DEFAULT_DEVICES, DEVICES } from "./constants/devices.js";
 import { MODE_NAMES } from "./constants/modes.js";
-import { CookidooError, type CookidooClient, type PatchFields, type Recipe } from "./cookidoo/client.js";
+import type { RecipeStore } from "./cookidoo/client.js";
+import { CookidooError } from "./cookidoo/errors.js";
+import type { PatchFields, Recipe } from "./cookidoo/types.js";
 import { cookidooImagePath, creditLine, type FoundImage } from "./domain/images.js";
 import { cropSquare, decodeBase64Image, downloadImage, findImages, type Lookup } from "./images.js";
 import { ENGLISH, GERMAN, type Labels } from "./i18n/index.js";
 import { RateLimitError, ValidationError } from "./domain/errors.js";
 import { metadataFields } from "./domain/metadata.js";
 import { buildSteps, stepToParts, type StepInput } from "./domain/recipe-builder.js";
-
-export type RecipeStore = Pick<CookidooClient, "createRecipe" | "patchRecipe" | "getRecipe" | "listRecipes" | "recipeUrl" | "deleteRecipe" | "uploadImage">;
 
 export interface ToolContext {
   store: RecipeStore;

@@ -1,5 +1,5 @@
-import type { PatchFields, Recipe } from "../../src/cookidoo/client.js";
-import type { RecipeStore } from "../../src/tools.js";
+import type { RecipeStore } from "../../src/cookidoo/client.js";
+import type { PatchFields, Recipe } from "../../src/cookidoo/types.js";
 
 // In-memory stand-in for the Cookidoo client; records every call.
 export function fakeStore(opts: { failPatch?: Error } = {}) {
