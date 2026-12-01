@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { loadAuthConfig, type AuthConfig } from "../src/config.js";
+import { deriveKeys } from "../src/crypto.js";
 import type { GoogleAuth, GoogleIdentity } from "../src/google.js";
 import { fakeStore } from "./fake-store.js";
 
@@ -296,5 +297,16 @@ describe("logging", () => {
     for (const secret of [id, code, t.access_token, t.refresh_token, "google-code", "claude-state", verifier]) {
       expect(logged).not.toContain(secret);
     }
+  });
+});
+
+describe("AUTH_SECRET", () => {
+  it("needs real base64 of at least 32 random bytes", () => {
+    expect(() => deriveKeys(randomBytes(32).toString("base64"))).not.toThrow();
+    expect(() => deriveKeys(randomBytes(48).toString("base64"))).not.toThrow();
+    // A passphrase whose stray characters base64 would skip, too few bytes, one repeated byte.
+    expect(() => deriveKeys("my cookidoo secret, it is very long and nobody will guess it!!")).toThrow(/openssl rand/);
+    expect(() => deriveKeys(randomBytes(31).toString("base64"))).toThrow(/at least 32/);
+    expect(() => deriveKeys("A".repeat(44))).toThrow(/random bytes/);
   });
 });
