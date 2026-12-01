@@ -14,7 +14,10 @@
   <h3 align="center">Cookidoo-MCP</h3>
 
   <p align="center">
-    Unofficial, self-hosted MCP server that lets Claude write Thermomix TM7 recipes into your own Cookidoo account
+    Unofficial, self-hosted MCP server that lets Claude write Thermomix TM7 recipes into your own Cookidoo account, plus a Claude skill that teaches Claude how to write them well
+    <br />
+    <br />
+    <a href="https://github.com/Nagell/cookidoo-mcp/raw/main/skills/cookidoo.skill"><img src="https://img.shields.io/badge/Download-Claude%20skill-D97757?style=for-the-badge" alt="Download the Claude skill"></a>
     <br />
     <br />
     <a href="https://github.com/Nagell/cookidoo-mcp/issues/new?labels=bug">Report Bug</a>
@@ -23,10 +26,25 @@
   </p>
 </div>
 
+<!-- SKILL -->
+## The Claude skill
+
+The skill tells Claude how to turn any recipe (an idea, a link, grandma's card) into a Thermomix recipe the TM7 shows well: one thing per screen, every ingredient as a chip, source and photo credit in the tips. It uses the Cookidoo connector from this repo and falls back to Claude in Chrome when the connector is missing.
+
+1. Download [`cookidoo.skill`](https://github.com/Nagell/cookidoo-mcp/raw/main/skills/cookidoo.skill) (the button above). It is a ZIP of [`skills/cookidoo/`](skills/cookidoo/SKILL.md); if the file picker only takes `.zip`, rename it.
+2. In Claude: **Customize → Skills → + → Create skill → Upload a skill**, and pick the file. Custom skills need a paid plan with code execution turned on ([help article](https://support.claude.com/en/articles/12512180-use-skills-in-claude)).
+3. Add the connector: someone has to run the server first ([Getting Started](#getting-started)), then [add it in Claude](#adding-the-connector-in-claude).
+4. Open a new chat and ask, e.g. "Create this recipe in Cookidoo: <link>".
+
+After editing `skills/cookidoo/SKILL.md`, rebuild the download with `pnpm skill:pack` and commit both.
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
 <!-- TABLE OF CONTENTS -->
 <details>
   <summary>Table of Contents</summary>
   <ol>
+    <li><a href="#the-claude-skill">The Claude skill</a></li>
     <li>
       <a href="#about-the-project">About The Project</a>
       <ul>
@@ -99,7 +117,7 @@ Yield units: bottle, cup, glass, gram, jar, litre, ounce, portion, piece, slice.
 - [![Vitest][Vitest]][Vitest-url]
 - [![Vercel][Vercel]][Vercel-url]
 
-Plus [jose](https://github.com/panva/jose) for the tokens. Source lives in `src/`, one folder per layer: `http/` (Hono app and OAuth routes), `mcp/` (server and one file per tool), `services/` (recipe and image work), `domain/` (modes, device rules and the step builder), `cookidoo/` (login and API client), `auth/` (tokens and Google sign-in), `config/`, `constants/` and `i18n/` (one file per label language). The Vercel entry point is `api/index.ts`. Tests sit next to the code they test, shared helpers in `test/support/`. Only `public/` is served statically.
+Plus [jose](https://github.com/panva/jose) for the tokens. Source lives in `src/`, one folder per layer: `http/` (Hono app and OAuth routes), `mcp/` (server and one file per tool), `services/` (recipe and image work), `domain/` (modes, device rules and the step builder), `cookidoo/` (login and API client), `auth/` (tokens and Google sign-in), `config/`, `constants/` and `i18n/` (one file per label language). The Vercel entry point is `api/index.ts`. Tests sit next to the code they test, shared helpers in `test/support/`. The Claude skill lives in `skills/`. Only `public/` is served statically.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -168,7 +186,7 @@ openssl rand -base64 32 | tr -d '\n' | pnpm dlx vercel env add AUTH_SECRET --env
 pnpm dlx vercel deploy --prod
 ```
 
-For deploys on every merge, connect the repo once in Vercel (Project → Settings → Git); every PR then also gets a preview. CI (`.github/workflows/ci.yml`) runs typecheck and tests on each PR, and a branch ruleset on `main` that requires the `typecheck-and-test` check keeps failing code out.
+For deploys on every merge, connect the repo once in Vercel (Project → Settings → Git). PRs then get preview deploys too, but these fail at startup: the env variables are set for production only, and a preview would also need its own Google redirect URI. That is expected: the tests cover a PR, and production is checked after the merge. CI (`.github/workflows/ci.yml`) runs typecheck and tests on each PR, and a branch ruleset on `main` that requires the `typecheck-and-test` check keeps failing code out.
 
 The Google client needs the final URL, so the order in practice is: link the project, set `PUBLIC_BASE_URL`, create the Google client below, set the rest, deploy.
 

@@ -51,9 +51,9 @@ Pure refactor: no behaviour change. Every step ends with `pnpm -s typecheck` cle
 
 ## 10. Cookidoo skill (owner decision 2026-12-01: the one exception to "pure refactor")
 
-- [ ] 10.1 Copy the owner's Cookidoo skill (source path from the owner) into `skills/cookidoo/` as plain files
-- [ ] 10.2 Compare the skill with the server as it is (modes and their limits, device rules, manual settings, chip text, `find_image` and credit lines, `delete_recipe` with `confirm_name`, label language) and fix every place where the skill contradicts the server; list the fixes in the PR
-- [ ] 10.3 Add a script that zips `skills/cookidoo/` into `skills/cookidoo.skill` (a zip with the `.skill` extension), commit both, and mention the skill and both forms in `README.md`; verify the `.skill` file unzips to the same files as the folder
+- [x] 10.1 Copy the owner's Cookidoo skill (source path from the owner) into `skills/cookidoo/` as plain files
+- [x] 10.2 Compare the skill with the server as it is (modes and their limits, device rules, manual settings, chip text, `find_image` and credit lines, `delete_recipe` with `confirm_name`, label language) and fix every place where the skill contradicts the server; list the fixes in the PR
+- [x] 10.3 Add a script that zips `skills/cookidoo/` into `skills/cookidoo.skill` (a zip with the `.skill` extension), commit both, and mention the skill and both forms in `README.md`; verify the `.skill` file unzips to the same files as the folder
 
 ## Workflow follow-up
 

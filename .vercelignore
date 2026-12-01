@@ -12,3 +12,6 @@ test/
 src/**/*.test.ts
 assets/
 .impeccable/
+
+# The Claude skill is a download, not part of the server
+skills/
