@@ -36,12 +36,13 @@ export async function findImages(query: string, allowNc = false): Promise<FoundI
   if (!res.ok) throw new Error(`Openverse search failed (${res.status})`);
   const body = (await res.json()) as { results?: Array<Record<string, unknown>> };
   const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+  const text = (v: unknown) => (typeof v === "string" ? cleanText(v) : undefined);
   return (body.results ?? [])
     .filter((r) => str(r.url) && str(r.license))
     .map((r) => ({
       url: String(r.url),
-      title: str(r.title),
-      creator: str(r.creator),
+      title: text(r.title),
+      creator: text(r.creator),
       license: String(r.license),
       license_version: str(r.license_version),
       license_url: str(r.license_url),
@@ -50,7 +51,14 @@ export async function findImages(query: string, allowNc = false): Promise<FoundI
 }
 
 // The credit line CC licenses require (title, author, source, license); undefined for public domain.
+// Uploader-written text (titles, names): one line, no control characters, at most 120 characters.
+function cleanText(value: string): string | undefined {
+  const one = value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim();
+  return one ? (one.length > 120 ? `${one.slice(0, 119)}…` : one) : undefined;
+}
+
 export function creditLine(image: Partial<FoundImage>, labels: Labels): string | undefined {
+  image = { ...image, title: image.title && cleanText(image.title), creator: image.creator && cleanText(image.creator) };
   if (!image.license || NO_CREDIT.has(image.license)) return undefined;
   const license = `CC ${image.license.toUpperCase()}${image.license_version ? ` ${image.license_version}` : ""}`;
   const de = labels.lang === "de";
@@ -153,9 +161,11 @@ export function decodeBase64Image(input: string): Uint8Array<ArrayBuffer> {
 
 // Centred square of the shorter side, at most 2000 px, JPEG quality 85.
 export async function cropSquare(bytes: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
-  let img;
   try {
-    img = sharp(bytes, { failOn: "error" });
+    // Turn by the EXIF orientation first (phone photos), and put transparent areas on white,
+    // then read the size of the turned picture.
+    const upright = await sharp(bytes, { failOn: "error" }).rotate().flatten({ background: "#ffffff" }).toBuffer();
+    const img = sharp(upright);
     const { width, height } = await img.metadata();
     if (!width || !height) throw new Error("no size");
     const side = Math.min(width, height);

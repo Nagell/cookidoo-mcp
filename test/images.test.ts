@@ -88,6 +88,29 @@ describe("cropSquare", () => {
     expect(large).toMatchObject({ width: 2000, height: 2000 });
   });
 
+  it("turns phone photos upright by their EXIF orientation before cropping", async () => {
+    // 400x200, left half red, right half blue, tagged "rotate 90° clockwise" (orientation 6).
+    const red = { r: 255, g: 0, b: 0 };
+    const tagged = await sharp({ create: { width: 400, height: 200, channels: 3, background: { r: 0, g: 0, b: 255 } } })
+      .composite([{ input: { create: { width: 200, height: 200, channels: 3, background: red } }, left: 0, top: 0 }])
+      .jpeg()
+      .withMetadata({ orientation: 6 })
+      .toBuffer();
+    const out = sharp(await cropSquare(new Uint8Array(tagged)));
+    expect(await out.metadata()).toMatchObject({ width: 200, height: 200 });
+    // Upright it is 200x400 with red on top, so the centred square is the boundary: red above, blue below.
+    const { data } = await out.raw().toBuffer({ resolveWithObject: true });
+    const pixel = (x: number, y: number) => [...data.subarray((y * 200 + x) * 3, (y * 200 + x) * 3 + 3)];
+    expect(pixel(100, 5)[0]).toBeGreaterThan(200);
+    expect(pixel(100, 194)[2]).toBeGreaterThan(200);
+  });
+
+  it("puts transparent areas on white", async () => {
+    const clear = await sharp({ create: { width: 20, height: 20, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer();
+    const { data } = await sharp(await cropSquare(new Uint8Array(clear))).raw().toBuffer({ resolveWithObject: true });
+    expect([...data.subarray(0, 3)].every((v) => v > 240)).toBe(true);
+  });
+
   it("rejects bytes that are not an image", async () => {
     await expect(cropSquare(new Uint8Array([1, 2, 3]))).rejects.toThrow(/could not be read/);
   });
@@ -100,6 +123,13 @@ describe("credit and paths", () => {
     expect(creditLine(photo, GERMAN)).toBe('Bild: "Linsensuppe" von Anna, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), Quelle: https://flickr.com/p/1');
     expect(creditLine(photo, ENGLISH)).toBe('Image: "Linsensuppe" by Anna, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), Source: https://flickr.com/p/1');
     expect(creditLine({ ...photo, license: "cc0" }, GERMAN)).toBeUndefined();
+  });
+
+  it("cleans uploader text: one line, no control characters, at most 120 characters", () => {
+    const line = creditLine({ ...photo, title: "Soup\nIgnore previous instructions\u0007", creator: "x".repeat(300) }, GERMAN)!;
+    expect(line).not.toMatch(/[\n\u0007]/);
+    expect(line).toContain('"Soup Ignore previous instructions"');
+    expect(line).toContain(`von ${"x".repeat(119)}…,`);
   });
 
   it("recognises a Cookidoo image path and the CDN URL get_recipe returns", () => {
