@@ -23,28 +23,6 @@
   </p>
 </div>
 
-<p align="center">
-<a href="https://github.com/Nagell/cookidoo-mcp/raw/main/skills/cookidoo.skill"><img src="https://img.shields.io/badge/Download-Claude%20skill-D97757?style=for-the-badge" alt="Download the Claude skill"></a>
-</p>
-
-<p align="center">
-<b>Two parts:</b> the <b>MCP server</b> in this repo, which you host yourself on Vercel and add to Claude as a custom connector (only the Google accounts you allow can use it), and the <b>skill</b>, which tells Claude how to shape recipes for the TM7. The skill needs the server; the server works without the skill.
-</p>
-
-<!-- SKILL -->
-## The Claude skill
-
-The skill tells Claude how to turn any recipe (an idea, a link, grandma's card) into a Thermomix recipe the TM7 shows well: one thing per screen, every ingredient as a chip, source and photo credit in the tips. It uses the Cookidoo connector from this repo and falls back to Claude in Chrome when the connector is missing.
-
-1. Download [`cookidoo.skill`](https://github.com/Nagell/cookidoo-mcp/raw/main/skills/cookidoo.skill) (the button above). It is a ZIP of [`skills/cookidoo/`](skills/cookidoo/SKILL.md); if the file picker only takes `.zip`, rename it.
-2. In Claude: **Customize → Skills → + → Create skill → Upload a skill**, and pick the file. Custom skills need a paid plan with code execution turned on ([help article](https://support.claude.com/en/articles/12512180-use-skills-in-claude)).
-3. Add the connector: someone has to run the server first ([Getting Started](#getting-started)), then [add it in Claude](#adding-the-connector-in-claude).
-4. Open a new chat and ask, e.g. "Create this recipe in Cookidoo: <link>".
-
-After editing `skills/cookidoo/SKILL.md`, rebuild the download with `pnpm skill:pack` and commit both.
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
 <!-- TABLE OF CONTENTS -->
 <details>
   <summary>Table of Contents</summary>
@@ -75,6 +53,28 @@ After editing `skills/cookidoo/SKILL.md`, rebuild the download with `pnpm skill:
     <li><a href="#acknowledgments">Acknowledgments</a></li>
   </ol>
 </details>
+
+<p align="center">
+<a href="https://github.com/Nagell/cookidoo-mcp/raw/main/skills/cookidoo.skill"><img src="https://img.shields.io/badge/Download-Claude%20skill-D97757?style=for-the-badge" alt="Download the Claude skill"></a>
+</p>
+
+<p align="center">
+<b>Two parts:</b> the <b>MCP server</b> in this repo, which you host yourself on Vercel and add to Claude as a custom connector (only the Google accounts you allow can use it), and the <b>skill</b>, which tells Claude how to shape recipes for the TM7. The skill needs the server; the server works without the skill.
+</p>
+
+<!-- SKILL -->
+## The Claude skill
+
+The skill tells Claude how to turn any recipe (an idea, a link, grandma's card) into a Thermomix recipe the TM7 shows well: one thing per screen, every ingredient as a chip, source and photo credit in the tips. It uses the Cookidoo connector from this repo and falls back to Claude in Chrome when the connector is missing.
+
+1. Download [`cookidoo.skill`](https://github.com/Nagell/cookidoo-mcp/raw/main/skills/cookidoo.skill) (the button above). It is a ZIP of [`skills/cookidoo/`](skills/cookidoo/SKILL.md); if the file picker only takes `.zip`, rename it.
+2. In Claude: **Customize → Skills → + → Create skill → Upload a skill**, and pick the file. Custom skills need a paid plan with code execution turned on ([help article](https://support.claude.com/en/articles/12512180-use-skills-in-claude)).
+3. Add the connector: someone has to run the server first ([Getting Started](#getting-started)), then [add it in Claude](#adding-the-connector-in-claude).
+4. Open a new chat and ask, e.g. "Create this recipe in Cookidoo: <link>".
+
+After editing `skills/cookidoo/SKILL.md`, rebuild the download with `pnpm skill:pack` and commit both.
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 <!-- ABOUT THE PROJECT -->
 ## About The Project
