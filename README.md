@@ -59,7 +59,9 @@
 </p>
 
 <p align="center">
-<b>Two parts:</b> the <b>MCP server</b> in this repo, which you host yourself on Vercel and add to Claude as a custom connector (only the Google accounts you allow can use it), and the <b>skill</b>, which tells Claude how to shape recipes for the TM7. The skill needs the server; the server works without the skill.
+Server address for the connector:<br>
+<code>https://cookidoo-kerngesund-mcp.vercel.app/mcp</code><br>
+<sub>The instance I host for family and friends: only Google accounts I added can sign in. Running your own fork? Use your own address.</sub>
 </p>
 
 <!-- SKILL -->
@@ -69,7 +71,7 @@ The skill tells Claude how to turn any recipe (an idea, a link, grandma's card) 
 
 1. Download [`cookidoo.skill`](https://github.com/Nagell/cookidoo-mcp/raw/main/skills/cookidoo.skill) (the button above). It is a ZIP of [`skills/cookidoo/`](skills/cookidoo/SKILL.md); if the file picker only takes `.zip`, rename it.
 2. In Claude: **Customize → Skills → + → Create skill → Upload a skill**, and pick the file. Custom skills need a paid plan with code execution turned on ([help article](https://support.claude.com/en/articles/12512180-use-skills-in-claude)).
-3. Add the connector: someone has to run the server first ([Getting Started](#getting-started)), then [add it in Claude](#adding-the-connector-in-claude).
+3. Add the connector with the address above: **Settings → Connectors → Add custom connector**, paste the address, keep the defaults, sign in with Google ([details](#adding-the-connector-in-claude)). Hosting your own? Start at [Getting Started](#getting-started).
 4. Open a new chat and ask, e.g. "Create this recipe in Cookidoo: <link>".
 
 After editing `skills/cookidoo/SKILL.md`, rebuild the download with `pnpm skill:pack` and commit both.
