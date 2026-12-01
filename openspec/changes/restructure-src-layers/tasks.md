@@ -30,7 +30,7 @@ Pure refactor: no behaviour change. Every step ends with `pnpm -s typecheck` cle
 
 ## 6. services
 
-- [ ] 6.1 Create `src/services/images.ts` (download, Openverse) and `src/services/recipes.ts` (`planCreate`/`saveCreate`, `planUpdate`/`applyUpdate`, `deleteConfirmed`) per design D4; the tool handlers in `tools.ts` call them, still in one file; move the service-level image tests next to `services/images.ts`; verify typecheck, tests green and every tool error text unchanged (the tool tests compare them)
+- [x] 6.1 Create `src/services/images.ts` (download, Openverse) and `src/services/recipes.ts` (`planCreate`/`saveCreate`, `planUpdate`/`applyUpdate`, `deleteConfirmed`) per design D4; the tool handlers in `tools.ts` call them, still in one file; move the service-level image tests next to `services/images.ts`; verify typecheck, tests green and every tool error text unchanged (the tool tests compare them)
 
 ## 7. mcp
 

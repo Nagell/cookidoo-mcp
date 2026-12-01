@@ -3,17 +3,16 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { RECIPE_ID, YIELD_UNITS } from "./constants/cookidoo.js";
-import { DEFAULT_DEVICES, DEVICES } from "./constants/devices.js";
+import { DEVICES } from "./constants/devices.js";
 import { MODE_NAMES } from "./constants/modes.js";
 import type { RecipeStore } from "./cookidoo/client.js";
 import { CookidooError } from "./cookidoo/errors.js";
 import type { PatchFields, Recipe } from "./cookidoo/types.js";
-import { cookidooImagePath, creditLine, type FoundImage } from "./domain/images.js";
-import { cropSquare, decodeBase64Image, downloadImage, findImages, type Lookup } from "./services/images.js";
-import { ENGLISH, GERMAN, type Labels } from "./i18n/index.js";
+import { findImages, type Lookup } from "./services/images.js";
+import { applyUpdate, deleteConfirmed, planCreate, planUpdate, RecipeNotFilledError, saveCreate, type CreatePlan } from "./services/recipes.js";
+import { GERMAN, type Labels } from "./i18n/index.js";
 import { RateLimitError, ValidationError } from "./domain/errors.js";
-import { metadataFields } from "./domain/metadata.js";
-import { buildSteps, stepToParts, type StepInput } from "./domain/recipe-builder.js";
+import { stepToParts, type StepInput } from "./domain/recipe-builder.js";
 
 export interface ToolContext {
   store: RecipeStore;
@@ -137,7 +136,6 @@ const updateSchema = z
   })
   .strict();
 
-type ImageInput = NonNullable<z.infer<typeof createSchema>["image"]>;
 
 function presentRecipe(recipe: Recipe, url: string) {
   return {
@@ -185,22 +183,6 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
   const { store } = ctx;
   const labels = ctx.labels ?? GERMAN;
 
-  // Image path to PATCH plus the credit line its license needs.
-  async function prepareImage(image: ImageInput): Promise<{ path: string; credit?: string }> {
-    if (typeof image === "object") {
-      const bytes = await downloadImage(image.url, ctx.lookup);
-      return { path: await store.uploadImage(await cropSquare(bytes), "image/jpeg"), credit: creditLine(image as FoundImage, labels) };
-    }
-    const existing = cookidooImagePath(image);
-    if (existing) return { path: existing };
-    const bytes = /^https?:\/\//i.test(image) ? await downloadImage(image, ctx.lookup) : decodeBase64Image(image);
-    return { path: await store.uploadImage(await cropSquare(bytes), "image/jpeg") };
-  }
-
-  // Credit lines in any label language, so a recipe written in German keeps its credit after an English update.
-  const isCreditLine = (line: string) => [GERMAN, ENGLISH].some((l) => line.startsWith(`${l.credit.image}: `));
-  const withCredit = (hints: string[], credit?: string) => (credit && !hints.includes(credit) ? [...hints, credit] : hints).join("\n");
-
   server.registerTool(
     "create_recipe",
     {
@@ -209,39 +191,21 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       inputSchema: createSchema,
     },
     async (input) => {
-      let built;
-      let meta: PatchFields;
+      const create = { ...input, steps: input.steps as StepInput[] };
+      let plan: CreatePlan;
       try {
         ctx.checkRate();
-        meta = metadataFields(input);
-        built = buildSteps(input.steps as StepInput[], input.ingredients, { labels, tools: input.tools ?? DEFAULT_DEVICES });
+        plan = planCreate(create, labels);
       } catch (e) {
         return fail(describeError(e));
       }
-      let id: string;
       try {
-        id = await store.createRecipe(input.name);
+        return ok(await saveCreate(store, create, plan, { labels, lookup: ctx.lookup, explain: reason }));
       } catch (e) {
-        return fail(describeError(e));
-      }
-      const url = store.recipeUrl(id);
-      try {
-        await store.patchRecipe(id, { ingredients: input.ingredients, steps: built.steps, ...meta, tools: meta.tools ?? DEFAULT_DEVICES });
-        const warnings = [...built.warnings];
-        // The recipe exists now; an image that fails only costs a warning.
-        if (input.image) {
-          try {
-            const { path, credit } = await prepareImage(input.image);
-            await store.patchRecipe(id, { image: path, ...(credit ? { hints: withCredit(input.hints ?? [], credit) } : {}) });
-          } catch (e) {
-            warnings.push(`The image was not set: ${reason(e)}. Try again with update_recipe and another image.`);
-          }
+        if (e instanceof RecipeNotFilledError) {
+          return fail(`${describeError(e.cause)}. The recipe was created but not filled in; fix it with update_recipe or delete it on the website.`, { id: e.id, url: e.url });
         }
-        const recipe = await store.getRecipe(id);
-        if (recipe.steps.length !== built.steps.length) warnings.push(`Sent ${built.steps.length} steps but read back ${recipe.steps.length}`);
-        return ok({ id, url, steps: recipe.steps.length, warnings });
-      } catch (e) {
-        return fail(`${describeError(e)}. The recipe was created but not filled in; fix it with update_recipe or delete it on the website.`, { id, url });
+        return fail(describeError(e));
       }
     },
   );
@@ -254,50 +218,16 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       inputSchema: updateSchema,
     },
     async (input) => {
-      let fields: PatchFields;
-      let warnings: string[] = [];
+      let plan: { fields: PatchFields; warnings: string[] };
       try {
         ctx.checkRate();
-        if ((input.ingredients === undefined) !== (input.steps === undefined)) throw new ValidationError("ingredients and steps must be sent together");
-        fields = metadataFields(input);
-        if (input.ingredients && input.steps) {
-          // Steps are checked against the devices the recipe is for: the new ones, or the stored ones.
-          const tools = input.tools ?? (await store.getRecipe(input.id)).tools;
-          const built = buildSteps(input.steps as StepInput[], input.ingredients, { labels, tools });
-          fields.ingredients = input.ingredients;
-          fields.steps = built.steps;
-          warnings = built.warnings;
-        } else if (input.tools) {
-          // New devices, old steps: the stored steps must still be valid on the new devices
-          // (e.g. no browning on a TM6, no manual Varoma on a TM7). The editor rewrites steps
-          // on a device switch; here the caller has to send fitting steps instead.
-          const stored = await store.getRecipe(input.id);
-          if (stored.steps.length > 0) try {
-            buildSteps(stored.steps.map((step) => ({ parts: stepToParts(step).parts })), stored.ingredients, { labels, tools: input.tools });
-          } catch (e) {
-            if (!(e instanceof ValidationError)) throw e;
-            throw new ValidationError(`The stored steps do not fit ${input.tools.join(", ")}: ${e.message}. Send ingredients and steps that fit, together with tools.`);
-          }
-        }
-        if (input.image) {
-          // A new image replaces the old image's credit line (or removes it when the new one needs none).
-          const { path, credit } = await prepareImage(input.image);
-          fields.image = path;
-          const hints = input.hints ?? (await store.getRecipe(input.id)).hints?.split("\n") ?? [];
-          if (credit || hints.some(isCreditLine)) fields.hints = withCredit(hints.filter((line) => !isCreditLine(line)), credit);
-        } else if (input.hints) {
-          // Same image, new tips: keep the stored image credit, a license may require it.
-          const stored = (await store.getRecipe(input.id)).hints?.split("\n").filter(isCreditLine) ?? [];
-          fields.hints = [...input.hints, ...stored.filter((line) => !input.hints!.includes(line))].join("\n");
-        }
-        if (Object.keys(fields).length === 0) throw new ValidationError("Nothing to update");
+        plan = await planUpdate(store, input.id, { ...input, steps: input.steps as StepInput[] | undefined }, { labels, lookup: ctx.lookup });
       } catch (e) {
         return fail(reason(e), e instanceof ValidationError ? {} : { id: input.id });
       }
       try {
-        await store.patchRecipe(input.id, fields);
-        const recipe = await store.getRecipe(input.id);
-        return ok({ ...presentRecipe(recipe, store.recipeUrl(input.id)), warnings });
+        const recipe = await applyUpdate(store, input.id, plan.fields);
+        return ok({ ...presentRecipe(recipe, store.recipeUrl(input.id)), warnings: plan.warnings });
       } catch (e) {
         return fail(describeError(e), { id: input.id });
       }
@@ -370,12 +300,9 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
     async ({ id, confirm_name }) => {
       try {
         ctx.checkRate();
-        const recipe = await store.getRecipe(id);
-        if (recipe.name !== confirm_name) {
-          return fail(`Nothing deleted: confirm_name does not match the recipe's name "${recipe.name}"`, { id, name: recipe.name });
-        }
-        await store.deleteRecipe(id);
-        return ok({ deleted: id, name: recipe.name });
+        const { deleted, name } = await deleteConfirmed(store, id, confirm_name);
+        if (!deleted) return fail(`Nothing deleted: confirm_name does not match the recipe's name "${name}"`, { id, name });
+        return ok({ deleted: id, name });
       } catch (e) {
         return fail(describeError(e), { id });
       }

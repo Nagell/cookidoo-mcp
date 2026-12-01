@@ -4,7 +4,9 @@
 import { lookup as dnsLookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
 import sharp from "sharp";
-import { cleanText, type FoundImage } from "../domain/images.js";
+import type { RecipeStore } from "../cookidoo/client.js";
+import { cleanText, cookidooImagePath, creditLine, type FoundImage } from "../domain/images.js";
+import { ENGLISH, GERMAN, type Labels } from "../i18n/index.js";
 import { ValidationError } from "../domain/errors.js";
 
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -148,3 +150,24 @@ export async function cropSquare(bytes: Uint8Array): Promise<Uint8Array<ArrayBuf
   }
 }
 
+// A recipe image as the tools take it: an https URL, base64 data, a Cookidoo image path
+// or CDN URL, or a find_image result (which carries the credit its license needs).
+export type ImageInput = string | FoundImage;
+
+// Image path to PATCH plus the credit line its license needs.
+export async function prepareImage(store: RecipeStore, image: ImageInput, labels: Labels, lookup?: Lookup): Promise<{ path: string; credit?: string }> {
+  if (typeof image === "object") {
+    const bytes = await downloadImage(image.url, lookup);
+    return { path: await store.uploadImage(await cropSquare(bytes), "image/jpeg"), credit: creditLine(image, labels) };
+  }
+  const existing = cookidooImagePath(image);
+  if (existing) return { path: existing };
+  const bytes = /^https?:\/\//i.test(image) ? await downloadImage(image, lookup) : decodeBase64Image(image);
+  return { path: await store.uploadImage(await cropSquare(bytes), "image/jpeg") };
+}
+
+// Credit lines in any label language, so a recipe written in German keeps its credit after an English update.
+export const isCreditLine = (line: string) => [GERMAN, ENGLISH].some((l) => line.startsWith(`${l.credit.image}: `));
+
+// The hints with the credit line added once, as the stored text.
+export const withCredit = (hints: string[], credit?: string) => (credit && !hints.includes(credit) ? [...hints, credit] : hints).join("\n");
