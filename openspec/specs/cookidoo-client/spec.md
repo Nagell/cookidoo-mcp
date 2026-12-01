@@ -30,14 +30,14 @@ The server SHALL authenticate to Cookidoo with the email and password from envir
 - **THEN** the tool returns a clear error naming the stage that failed, without retry loops and without logging credentials
 
 ### Requirement: Created Recipe operations
-The client SHALL support create, update, read and list for the account's Created Recipes, and nothing else.
+The client SHALL support create, update, read, list and single-recipe delete for the account's Created Recipes, and nothing else. DELETE SHALL only be sent by `deleteRecipe(id)`.
 
 #### Scenario: Create
 - **WHEN** `createRecipe(name)` is called
 - **THEN** it sends `POST /created-recipes/<locale>` with `{"recipeName": name}` and returns the new recipe id
 
 #### Scenario: Update content
-- **WHEN** `patchRecipe(id, fields)` is called with any of `ingredients`, `instructions`, `tools`, `prepTime`, `cookTime`, `totalTime`, `yield`, `hints`
+- **WHEN** `patchRecipe(id, fields)` is called with any of `ingredients`, `instructions`, `tools`, `prepTime`, `cookTime`, `totalTime`, `yield`, `hints`, `image`, `isImageOwnedByUser`
 - **THEN** it sends `PATCH /created-recipes/<locale>/<id>` with JSON and returns the parsed response
 
 #### Scenario: List
@@ -49,8 +49,12 @@ The client SHALL support create, update, read and list for the account's Created
 - **THEN** the client normalises both into one internal type and marks whether annotations are present; an `INGREDIENT` annotation's `description`, which the full view returns as `{text, annotations}`, is normalised to its `text` string
 
 #### Scenario: No delete
-- **WHEN** any code path would need deletion
-- **THEN** no delete function exists in the client
+- **WHEN** any code path other than `deleteRecipe(id)` would need deletion
+- **THEN** it cannot: the request helper only allows DELETE for `deleteRecipe`, and there is no bulk or name-based delete
+
+#### Scenario: Delete one recipe
+- **WHEN** `deleteRecipe(id)` is called
+- **THEN** it sends exactly one `DELETE /created-recipes/<locale>/<id>`
 
 ### Requirement: Spike validation from Vercel
 Before other features are built, a minimal deployment SHALL prove that login and one create+patch+read cycle succeed when executed on Vercel, and SHALL find out how Cookidoo treats caller-written text under annotations.
@@ -83,3 +87,21 @@ Before other features are built, a minimal deployment SHALL prove that login and
 #### Scenario: Spike fails
 - **WHEN** login or a recipe call is blocked from Vercel
 - **THEN** work stops and the result (status codes, error bodies without secrets) is reported to the user for a go/no-go decision
+
+### Requirement: Image upload
+The client SHALL upload an image through Cookidoo's signed Cloudinary flow and return the value to store on the recipe.
+
+#### Scenario: Signed upload
+- **WHEN** `uploadImage(bytes)` is called
+- **THEN** it requests a signature from `created-recipes/<locale>/image/signature`, posts the file to the Cloudinary upload URL with that signature, and returns the image reference in the form the recipe PATCH expects
+
+#### Scenario: Upload rejected
+- **WHEN** the signature request or the upload fails
+- **THEN** it throws a `CookidooError` naming the stage (`image-signature` or `image-upload`) without logging the signature
+
+### Requirement: Persistent token cache (conditional)
+Only if Cloudflare is observed blocking repeated logins, the client SHALL persist the Cookidoo tokens in Vercel KV and reuse them across instances.
+
+#### Scenario: Not triggered
+- **WHEN** logins keep passing
+- **THEN** no persistent cache is added and tokens stay in memory as in v1

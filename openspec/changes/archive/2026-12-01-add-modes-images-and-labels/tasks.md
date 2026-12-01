@@ -33,8 +33,8 @@
 - [x] 4.2 Token cache in Vercel KV only if Cloudflare blocks logins (check logs); otherwise close as not needed
 
 ## 5. End to end
-- [ ] 5.1 From Claude: create a recipe using every mode, a short chip text and an image; check on cookidoo.de
-- [ ] 5.2 On the TM7: each mode starts with the right values; chips weigh correctly
+- [x] 5.1 From Claude: create a recipe using every mode, a short chip text and an image; check on cookidoo.de
+- [x] 5.2 On the TM7: each mode starts with the right values; chips weigh correctly
 - [x] 5.3 Bump `package.json` to 1.0.0 (the MCP server reports this version) and deploy
 
 ## 6. Refactor and bug check
