@@ -3,11 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { cookidooImagePath, creditLine } from "../src/domain/images.js";
-import { cropSquare, downloadImage, findImages, MAX_IMAGE_BYTES } from "../src/images.js";
-import { ENGLISH, GERMAN } from "../src/i18n/index.js";
-import { registerTools } from "../src/tools.js";
-import { fakeStore } from "./support/fake-store.js";
+import { cookidooImagePath, creditLine } from "../domain/images.js";
+import { cropSquare, downloadImage, findImages, MAX_IMAGE_BYTES } from "./images.js";
+import { ENGLISH, GERMAN } from "../i18n/index.js";
+import { registerTools } from "../tools.js";
+import { fakeStore } from "../../test/support/fake-store.js";
 
 const publicDns = async () => ["93.184.216.34"];
 const png = async (width: number, height: number) => new Uint8Array(await sharp({ create: { width, height, channels: 3, background: "#c84" } }).png().toBuffer());

@@ -4,8 +4,8 @@
 import { lookup as dnsLookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
 import sharp from "sharp";
-import { cleanText, type FoundImage } from "./domain/images.js";
-import { ValidationError } from "./domain/errors.js";
+import { cleanText, type FoundImage } from "../domain/images.js";
+import { ValidationError } from "../domain/errors.js";
 
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT_MS = 10_000;
