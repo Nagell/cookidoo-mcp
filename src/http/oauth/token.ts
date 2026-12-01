@@ -2,7 +2,7 @@
 
 import type { Hono } from "hono";
 import { isAllowedEmail } from "../../config/env.js";
-import { sign, unseal, type Claims } from "../../auth/tokens.js";
+import { unseal, type Claims } from "../../auth/tokens.js";
 import { SESSION_MAX, issueTokens, nowSeconds, oauthError, pkceS256, safeEqual, type AuthVariables, type OAuthDeps } from "./shared.js";
 
 // POST /token.

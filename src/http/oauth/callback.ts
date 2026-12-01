@@ -3,7 +3,7 @@
 import type { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import { isAllowedEmail } from "../../config/env.js";
-import { seal, sign, unseal, type Claims } from "../../auth/tokens.js";
+import { seal, unseal, type Claims } from "../../auth/tokens.js";
 import { CODE_TTL, NONCE_COOKIE, googleRedirectUri, page, redirectWith, safeEqual, type AuthVariables, type OAuthDeps } from "./shared.js";
 
 // GET /google/callback.

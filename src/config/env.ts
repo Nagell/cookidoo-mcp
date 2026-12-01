@@ -24,6 +24,14 @@ export interface CookidooConfig {
   locale: string;
 }
 
+// The repository as a web address the info page can link to: https, without a trailing
+// slash or ".git", so a copied clone URL still gives a working skill download link.
+function repoUrl(value: string): string {
+  const url = value.replace(/\/+$/, "").replace(/\.git$/, "");
+  if (!/^https:\/\/[^/\s]+\/\S+$/.test(url)) throw new Error(`REPO_URL must be the https address of the repository, e.g. https://github.com/<you>/cookidoo-mcp (got "${value}")`);
+  return url;
+}
+
 // OAuth settings from the environment; a missing variable stops startup.
 export function loadAuthConfig(
   env: NodeJS.ProcessEnv = process.env,
@@ -32,7 +40,7 @@ export function loadAuthConfig(
   return {
     baseUrl,
     resource: `${baseUrl}/mcp`,
-    repoUrl: required(env, "REPO_URL").replace(/\/+$/, ""),
+    repoUrl: repoUrl(required(env, "REPO_URL")),
     googleClientId: required(env, "GOOGLE_CLIENT_ID"),
     googleClientSecret: required(env, "GOOGLE_CLIENT_SECRET"),
     allowedEmails: new Set(

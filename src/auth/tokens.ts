@@ -36,7 +36,9 @@ export function deriveKeys(secret: string): Keys {
   // least 32 bytes, and refuse one repeated byte, the most common placeholder.
   const raw = Buffer.from(secret, "base64");
   const canonical = raw.toString("base64");
-  const strictBase64 = secret.replace(/=+$/, "") === canonical.replace(/=+$/, "");
+  // base64url (- and _) decodes to the same bytes in Node, so it is compared in standard form.
+  const standard = secret.replace(/-/g, "+").replace(/_/g, "/");
+  const strictBase64 = standard.replace(/=+$/, "") === canonical.replace(/=+$/, "");
   if (!strictBase64 || raw.length < 32 || raw.every((byte) => byte === raw[0]))
     throw new Error(
       "AUTH_SECRET must be at least 32 random bytes, base64-encoded (generate it with: openssl rand -base64 32)",
