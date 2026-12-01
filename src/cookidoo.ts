@@ -23,6 +23,21 @@ export type LoginStage = "discovery" | "login-page" | "credentials" | "token" | 
 // Letters, digits, - and _ only: real ids are 26 characters of [0-9A-Z].
 export const RECIPE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
+// Every outside call gets a timeout, so a stalled answer cannot hold the shared
+// login/refresh lock (and the tools of a warm instance) for Node's default 5 minutes.
+const LOGIN_TIMEOUT_MS = 10_000;
+const API_TIMEOUT_MS = 20_000;
+const UPLOAD_TIMEOUT_MS = 30_000;
+
+async function timed(call: (signal: AbortSignal) => Promise<Response>, ms: number, stage: LoginStage | ImageStage | "api", what: string): Promise<Response> {
+  try {
+    return await call(AbortSignal.timeout(ms));
+  } catch (e) {
+    if (e instanceof Error && e.name === "TimeoutError") throw new CookidooError(stage, 0, `${what} did not answer within ${ms / 1000} s`);
+    throw e;
+  }
+}
+
 export type ImageStage = "image-signature" | "image-upload";
 
 // Image upload as the web editor does it (flow from miaucl/cookidoo-api, MIT:
@@ -154,7 +169,7 @@ export class CookidooClient {
     form.set("upload_preset", IMAGE_UPLOAD_PRESET);
     form.set("file", new Blob([bytes], { type: contentType }), "image");
     form.set("signature", signature);
-    const res = await fetch(IMAGE_UPLOAD_URL, { method: "POST", body: form });
+    const res = await timed((signal) => fetch(IMAGE_UPLOAD_URL, { method: "POST", body: form, signal }), UPLOAD_TIMEOUT_MS, "image-upload", "The image upload");
     const text = await res.text();
     if (!res.ok) throw new CookidooError("image-upload", res.status, `The image upload was rejected (${res.status})`, snippet(text));
     let uploaded: Record<string, unknown> | undefined;
@@ -228,11 +243,9 @@ export class CookidooClient {
       Accept: opts.accept ?? "application/json",
     };
     if (opts.body !== undefined) headers["Content-Type"] = "application/json";
-    return fetch(`${this.baseUrl}/${path.replace(/^\//, "")}`, {
-      method,
-      headers,
-      body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
-    });
+    const url = `${this.baseUrl}/${path.replace(/^\//, "")}`;
+    const body = opts.body === undefined ? undefined : JSON.stringify(opts.body);
+    return timed((signal) => fetch(url, { method, headers, body, signal }), API_TIMEOUT_MS, "api", `${method} ${path}`);
   }
 
   private async ensureToken(): Promise<void> {
@@ -263,7 +276,7 @@ export class CookidooClient {
 
   private async discovery(): Promise<OidcConfig> {
     if (this.oidc) return this.oidc;
-    const res = await fetch(OIDC_DISCOVERY_URL, { headers: { "User-Agent": LOGIN_USER_AGENT } });
+    const res = await timed((signal) => fetch(OIDC_DISCOVERY_URL, { headers: { "User-Agent": LOGIN_USER_AGENT }, signal }), LOGIN_TIMEOUT_MS, "discovery", "OIDC discovery");
     if (!res.ok) throw new CookidooError("discovery", res.status, "OIDC discovery failed", snippet(await res.text()));
     const json = (await res.json()) as Partial<OidcConfig>;
     if (!json.authorization_endpoint || !json.token_endpoint) {
@@ -297,10 +310,12 @@ export class CookidooClient {
     let url = authorize.toString();
     let page: Response | undefined;
     for (let i = 0; i < MAX_REDIRECTS; i++) {
-      const res = await fetch(url, {
-        redirect: "manual",
-        headers: { "User-Agent": LOGIN_USER_AGENT, Cookie: jar.header(url) },
-      });
+      const res = await timed(
+        (signal) => fetch(url, { redirect: "manual", headers: { "User-Agent": LOGIN_USER_AGENT, Cookie: jar.header(url) }, signal }),
+        LOGIN_TIMEOUT_MS,
+        "login-page",
+        "The CIAM login page",
+      );
       jar.store(url, res);
       const location = res.headers.get("location");
       if (res.status >= 300 && res.status < 400 && location) {
@@ -330,7 +345,7 @@ export class CookidooClient {
     for (let i = 0; i < MAX_REDIRECTS; i++) {
       const headers: Record<string, string> = { "User-Agent": LOGIN_USER_AGENT, Cookie: jar.header(url) };
       if (body) headers["Content-Type"] = "application/x-www-form-urlencoded";
-      const res = await fetch(url, { method, headers, body, redirect: "manual" });
+      const res = await timed((signal) => fetch(url, { method, headers, body, redirect: "manual", signal }), LOGIN_TIMEOUT_MS, "credentials", "The CIAM login");
       jar.store(url, res);
       lastStatus = res.status;
       const location = res.headers.get("location");
@@ -350,7 +365,8 @@ export class CookidooClient {
       throw new CookidooError("credentials", lastStatus, "Login rejected: no authorization code (check email and password, or the login was blocked)");
     }
 
-    const res = await fetch(oidc.token_endpoint, {
+    const res = await timed((signal) => fetch(oidc.token_endpoint, {
+      signal,
       method: "POST",
       headers: { "User-Agent": LOGIN_USER_AGENT, "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -360,14 +376,15 @@ export class CookidooClient {
         code_verifier: verifier,
         client_id: OAUTH_CLIENT_ID,
       }).toString(),
-    });
+    }), LOGIN_TIMEOUT_MS, "token", "The token exchange");
     if (!res.ok) throw new CookidooError("token", res.status, "Token exchange failed", snippet(await res.text()));
     this.applyTokens((await res.json()) as Record<string, unknown>, "token");
   }
 
   private async refresh(refreshToken: string): Promise<void> {
     const oidc = await this.discovery();
-    const res = await fetch(oidc.token_endpoint, {
+    const res = await timed((signal) => fetch(oidc.token_endpoint, {
+      signal,
       method: "POST",
       headers: { "User-Agent": LOGIN_USER_AGENT, "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -375,7 +392,7 @@ export class CookidooClient {
         refresh_token: refreshToken,
         client_id: OAUTH_CLIENT_ID,
       }).toString(),
-    });
+    }), LOGIN_TIMEOUT_MS, "refresh", "The token refresh");
     if (!res.ok) throw new CookidooError("refresh", res.status, "Token refresh failed");
     this.applyTokens((await res.json()) as Record<string, unknown>, "refresh");
   }

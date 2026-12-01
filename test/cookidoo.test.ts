@@ -360,3 +360,26 @@ describe("recipe paths", () => {
     expect(client.recipeUrl("01M8MB4S19KVM19CN44Y6EMQYH")).toBe("https://cookidoo.de/created-recipes/de-DE/01M8MB4S19KVM19CN44Y6EMQYH");
   });
 });
+
+describe("timeouts", () => {
+  it("gives every outside call a timeout signal", async () => {
+    const fake = fakeCookidoo({
+      api: (req) => (new URL(req.url).pathname.endsWith("/image/signature") ? Response.json({ signature: "s" }) : Response.json({ recipeId: "r1" })),
+      cloudinary: () => Response.json({ public_id: "prod/img/customer-recipe/abc", format: "jpg" }),
+    });
+    const client = new CookidooClient(cfg);
+    await client.getRecipe("r1");
+    await client.uploadImage(new Uint8Array([1]), "image/jpeg");
+    const inits = fake.fetchMock.mock.calls.map(([, init]) => init as RequestInit | undefined);
+    expect(inits.length).toBeGreaterThan(5);
+    expect(inits.every((init) => init?.signal instanceof AbortSignal)).toBe(true);
+  });
+
+  it("reports a timeout as a CookidooError naming the call", async () => {
+    fakeCookidoo({ api: () => { throw new DOMException("The operation was aborted due to timeout", "TimeoutError"); } });
+    const err = await new CookidooClient(cfg).getRecipe("r1").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(CookidooError);
+    expect(err).toMatchObject({ stage: "api", status: 0 });
+    expect((err as Error).message).toMatch(/GET created-recipes\/de-DE\/r1 did not answer within 20 s/);
+  });
+});
