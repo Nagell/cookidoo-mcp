@@ -1,6 +1,6 @@
 ---
 name: "cookidoo"
-description: "Create Thermomix recipes and upload them to Cookidoo (Created Recipes / Meine Kreationen) through the Cookidoo MCP connector, with a setup guide for the connector and a Claude in Chrome fallback that never needs the Cookidoo password. Use for any Thermomix-Rezept, Cookidoo, TM7, TM6 or TM5 recipe request, in English or German."
+description: "Find Thermomix recipes (Rezeptwelt.de first), create them and upload them to Cookidoo (Created Recipes / Meine Kreationen) through the Cookidoo MCP connector, with a setup guide for the connector and a Claude in Chrome fallback that never needs the Cookidoo password. Use for any Thermomix-Rezept, Cookidoo, TM7, TM6 or TM5 recipe request, in English or German."
 ---
 
 # Cookidoo
@@ -19,7 +19,7 @@ Look for the Cookidoo connector's tools (ToolSearch "cookidoo"). Test call: the 
 
 **Which functions, devices, modes, temperatures and speeds are supported is written in the connector's tool descriptions. They are the source of truth and override everything in this skill.** The server keeps evolving; don't treat anything here as a permanent limit.
 
-If the connector is missing, give this guide and stop (or, if the user wants, go to section 5):
+If the connector is missing, give this guide and stop (or, if the user wants, go to section 6):
 
 **Set up the connector (once, in the Claude account)**
 1. Get the server address from whoever runs the Cookidoo MCP server. It ends in `/mcp`.
@@ -31,10 +31,20 @@ If the connector is missing, give this guide and stop (or, if the user wants, go
 
 The connector belongs to the Claude account and works on the web, desktop and mobile.
 
-## 2. Create a recipe
+## 2. Find a recipe
 
-1. Get the source: read a web recipe with WebFetch, or take the idea or text from the user.
-2. Rewrite it for the Thermomix (amounts in g, Vorwerk style, step pattern from section 3). Respect the user's device when the connector supports several (the `tools` field, e.g. TM7 or TM6).
+When the user names only a dish ("a lentil soup", "something with pumpkin"), look for one that is already written for the Thermomix before converting an ordinary recipe:
+
+1. **Rezeptwelt.de first.** Vorwerk's community site, with recipes in Thermomix style (times, temperatures, speeds). Search the web with `site:rezeptwelt.de <dish>` (the site's own search is closed to bots), then read the recipe pages with WebFetch.
+2. **Then ordinary recipe sites,** if Rezeptwelt has nothing good.
+3. **Show 2–3 candidates** (name, source, rating or short note) and let the user pick.
+
+Rezeptwelt recipes are often for the TM5 or TM31: keep their times, temperatures and speeds, and change only what the TM7 does differently: manual Varoma becomes the steaming mode (the TM7 has no manual Varoma). Put the source link and the author into the tips.
+
+## 3. Create a recipe
+
+1. Get the source: the recipe found in section 2, a web recipe the user linked (read it with WebFetch), or the user's own idea or text.
+2. Rewrite it for the Thermomix (amounts in g, Vorwerk style, step pattern from section 4). Respect the user's device when the connector supports several (the `tools` field, e.g. TM7 or TM6).
 3. Show the recipe briefly (name, ingredients, steps) and get a yes.
 4. Create it, then give the name and link and mention any warnings.
 
@@ -46,7 +56,7 @@ Editing: read the recipe, change it, send it back with an update.
 
 Deleting: only after the user confirmed, naming the exact recipe. The delete tool needs the recipe's exact name; never delete several at once.
 
-## 3. Shape the steps (tested on the TM7)
+## 4. Shape the steps (tested on the TM7)
 
 Ingredients and functions go into **separate steps, taking turns**. That way the TM7 shows one thing per screen, much like official recipes:
 
@@ -61,12 +71,12 @@ More rules:
 - **Dishes with several parts:** make repeated ingredients unique ("100 g butter, for the dough" / "50 g butter, for the glaze") and name the part in the step ("For the glaze: …").
 - **Source and image credit** go into the tips.
 
-## 4. What is normal
+## 5. What is normal
 
 - Created recipes show every step with a checkbox on the TM7, function steps too. That is Cookidoo's standard for created recipes, not a bug.
 - On cookidoo.de created and official recipes look alike; official recipes get their own format on the device. Don't try to imitate it.
 
-## 5. Fallback: Claude in Chrome
+## 6. Fallback: Claude in Chrome
 
 Only when the connector is not reachable or a needed function is missing, and the user agrees.
 
