@@ -41,7 +41,7 @@ The server SHALL accept steps as ordered parts (`text`, `ingredient`, `setting`)
 - **THEN** the tool fails before any API call
 
 #### Scenario: Text does not mention the values
-- **WHEN** a setting's `text` does not contain the speed value (skipped for `soft`; `.` and `,` count as equal), the temperature number (skipped when unset), or the time as total seconds or as whole minutes plus remaining seconds
+- **WHEN** a setting's `text` does not mention each value next to its unit: the speed after "Stufe"/"speed" (skipped for `soft`; `.` and `,` count as equal), the temperature before "°" (skipped when unset; "Varoma" for a manual Varoma), and the time before "min", "sek", "sec" or "s" (as total seconds, or as whole minutes plus remaining seconds)
 - **THEN** the call proceeds and the result contains a warning naming the step and the missing value
 
 #### Scenario: Several cooking actions in one step
@@ -59,10 +59,6 @@ The server SHALL accept steps as ordered parts (`text`, `ingredient`, `setting`)
 #### Scenario: Invalid setting
 - **WHEN** temperature is not one of 37, 40–120 in 5° steps or 98 (140–160 °C exists only in the Anbraten mode; the API rejects it for a manual setting), or speed is not soft/0.5–10, or time ≤ 0
 - **THEN** the tool fails before any API call with the allowed values
-
-#### Scenario: Varoma
-- **WHEN** a setting asks for Varoma
-- **THEN** the tool fails before any API call with a message that Varoma is not supported yet (the spike showed a TTS annotation without temperature is stored as a plain time/speed setting; Varoma comes with the steaming mode in the follow-up)
 
 #### Scenario: High speed with high heat
 - **WHEN** any temperature is set and speed > 6

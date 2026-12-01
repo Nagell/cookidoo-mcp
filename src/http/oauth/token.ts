@@ -1,4 +1,4 @@
-// POST /token: authorization code and refresh token exchange (PKCE S256, refresh-token rotation).
+// POST /token: authorization code and refresh token exchange (PKCE S256; refresh tokens stay valid until they expire).
 
 import type { Hono } from "hono";
 import { isAllowedEmail } from "../../config/env.js";

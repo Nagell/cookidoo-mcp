@@ -1,4 +1,4 @@
-// German: the texts the Cookidoo editor writes on cookidoo.de (de-DE).
+// German: the texts the Cookidoo editor writes on cookidoo.de (de-DE), plus our own credit and guide wording.
 
 import type { Labels } from "./types.js";
 
