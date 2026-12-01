@@ -1,4 +1,4 @@
-import { deriveKeys, type Keys } from "./crypto.js";
+import { deriveKeys, type Keys } from "../crypto.js";
 
 export interface AuthConfig {
   baseUrl: string;

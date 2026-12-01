@@ -2,7 +2,7 @@
 // user is. Tests replace this with a fake.
 
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import type { AuthConfig } from "./config.js";
+import type { AuthConfig } from "./config/env.js";
 
 export interface GoogleIdentity {
   email: string;

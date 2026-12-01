@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
-import { loadAuthConfig, type AuthConfig } from "../src/config.js";
+import { loadAuthConfig, type AuthConfig } from "../src/config/env.js";
 import { deriveKeys } from "../src/crypto.js";
 import type { GoogleAuth, GoogleIdentity } from "../src/google.js";
 import { fakeStore } from "./support/fake-store.js";
