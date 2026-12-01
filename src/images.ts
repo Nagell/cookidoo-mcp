@@ -2,7 +2,7 @@
 // safely, crop to a centred square, and write the credit line a license needs.
 
 import { lookup as dnsLookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { BlockList, isIP } from "node:net";
 import sharp from "sharp";
 import { ValidationError } from "./errors.js";
 import type { Labels } from "./labels.js";
@@ -62,14 +62,26 @@ export function creditLine(image: Partial<FoundImage>, labels: Labels): string |
   return parts.join(", ");
 }
 
+// Addresses that are not public (IANA special-purpose registries). BlockList also matches
+// IPv4-mapped IPv6 forms such as [::ffff:127.0.0.1] (written ::ffff:7f00:1) against the IPv4 rules.
+const NOT_PUBLIC = new BlockList();
+for (const [net, prefix] of [
+  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12],
+  ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.88.99.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15],
+  ["198.51.100.0", 24], ["203.0.113.0", 24], ["224.0.0.0", 3],
+] as const) NOT_PUBLIC.addSubnet(net, prefix, "ipv4");
+// IPv6: only global unicast (2000::/3) can be public, minus 6to4, Teredo and the other
+// IETF and documentation ranges. Everything else (::, ::1, ::ffff:…, 64:ff9b::, fc00::/7,
+// fe80::/10, fec0::/10, ff00::/8, …) lies outside 2000::/3.
+const GLOBAL_V6 = new BlockList();
+GLOBAL_V6.addSubnet("2000::", 3, "ipv6");
+for (const [net, prefix] of [["2001::", 23], ["2001:db8::", 32], ["2002::", 16], ["3fff::", 20]] as const) NOT_PUBLIC.addSubnet(net, prefix, "ipv6");
+
 function isPrivateAddress(ip: string): boolean {
-  if (isIP(ip) === 4) {
-    const [a, b] = ip.split(".").map(Number) as [number, number];
-    return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a >= 224;
-  }
-  const v6 = ip.toLowerCase();
-  if (v6.startsWith("::ffff:")) return isPrivateAddress(v6.slice(7));
-  return v6 === "::" || v6 === "::1" || v6.startsWith("fc") || v6.startsWith("fd") || v6.startsWith("fe8") || v6.startsWith("fe9") || v6.startsWith("fea") || v6.startsWith("feb");
+  const family = isIP(ip);
+  if (family === 4) return NOT_PUBLIC.check(ip, "ipv4");
+  if (family === 6) return NOT_PUBLIC.check(ip, "ipv6") || !GLOBAL_V6.check(ip, "ipv6");
+  return true;
 }
 
 export type Lookup = (host: string) => Promise<string[]>;
@@ -94,7 +106,8 @@ export async function downloadImage(input: string, lookup: Lookup = defaultLooku
     const location = res.headers.get("location");
     if (res.status >= 300 && res.status < 400 && location) {
       const next = new URL(location, url);
-      if (next.host !== host || hop >= MAX_REDIRECTS) throw new ValidationError(`Image URL redirects to another host (${next.host})`);
+      if (next.host !== host) throw new ValidationError(`Image URL redirects to another host (${next.host})`);
+      if (hop >= MAX_REDIRECTS) throw new ValidationError(`Image URL redirects more than ${MAX_REDIRECTS} times`);
       url = next;
       continue;
     }

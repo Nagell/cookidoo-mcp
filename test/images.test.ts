@@ -37,6 +37,34 @@ describe("downloadImage", () => {
     await expect(downloadImage("https://img.example/hop", publicDns)).rejects.toThrow(/redirects to another host/);
   });
 
+  it("refuses IPv4-mapped, NAT64, 6to4 and other non-public address forms", async () => {
+    stubFetch(() => new Response(new Uint8Array([1]), { headers: { "content-type": "image/png" } }));
+    for (const host of ["[::ffff:127.0.0.1]", "[::ffff:169.254.169.254]", "[0:0:0:0:0:ffff:7f00:1]", "[::127.0.0.1]", "[64:ff9b::7f00:1]", "[2002:7f00:1::]", "[fec0::1]", "[ff02::1]", "198.18.0.1", "0x7f.1"]) {
+      await expect(downloadImage(`https://${host}/a.png`, publicDns), host).rejects.toThrow(/not a public address/);
+    }
+    await expect(downloadImage("https://dual.example/a.png", async () => ["93.184.216.34", "::ffff:10.0.0.1"])).rejects.toThrow(/not a public address/);
+  });
+
+  it("never lets fetch follow redirects, and checks the address again on every hop", async () => {
+    const body = await png(4, 4);
+    const inits: Array<RequestInit | undefined> = [];
+    stubFetch((url, init) => {
+      inits.push(init);
+      return url.pathname === "/hop" ? new Response(null, { status: 302, headers: { location: "/img.png" } }) : new Response(body, { headers: { "content-type": "image/png" } });
+    });
+    expect((await downloadImage("https://img.example/hop", publicDns)).byteLength).toBe(body.byteLength);
+    expect(inits.every((i) => i?.redirect === "manual")).toBe(true);
+
+    let calls = 0;
+    const rebinding = async () => (++calls === 1 ? ["93.184.216.34"] : ["127.0.0.1"]);
+    await expect(downloadImage("https://img.example/hop", rebinding)).rejects.toThrow(/not a public address/);
+  });
+
+  it("stops after three redirects", async () => {
+    stubFetch(() => new Response(null, { status: 302, headers: { location: "/again" } }));
+    await expect(downloadImage("https://img.example/again", publicDns)).rejects.toThrow(/redirects more than 3 times/);
+  });
+
   it("refuses other content types and anything over 10 MB, even without Content-Length", async () => {
     stubFetch(() => new Response("<svg/>", { headers: { "content-type": "image/svg+xml" } }));
     await expect(downloadImage("https://img.example/a.svg", publicDns)).rejects.toThrow(/JPEG, PNG or WebP/);
