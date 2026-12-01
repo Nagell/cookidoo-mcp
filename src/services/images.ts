@@ -135,12 +135,12 @@ function decodeBase64Image(input: string): Uint8Array<ArrayBuffer> {
 // Centred square of the shorter side, at most 2000 px, JPEG quality 85.
 export async function cropSquare(bytes: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
   try {
-    // Turn by the EXIF orientation first (phone photos), and put transparent areas on white,
-    // then read the size of the turned picture.
-    const upright = await sharp(bytes, { failOn: "error" }).rotate().flatten({ background: "#ffffff" }).toBuffer();
-    const img = sharp(upright);
-    const { width, height } = await img.metadata();
+    // Turn by the EXIF orientation first (phone photos), and put transparent areas on white.
+    // The turned picture stays raw pixels, so the photo is JPEG-encoded only once, at the end.
+    const { data, info } = await sharp(bytes, { failOn: "error" }).rotate().flatten({ background: "#ffffff" }).raw().toBuffer({ resolveWithObject: true });
+    const { width, height, channels } = info;
     if (!width || !height) throw new Error("no size");
+    const img = sharp(data, { raw: { width, height, channels } });
     const side = Math.min(width, height);
     const out = await img
       .extract({ left: Math.floor((width - side) / 2), top: Math.floor((height - side) / 2), width: side, height: side })
