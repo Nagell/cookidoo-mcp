@@ -67,7 +67,7 @@ Server address:
 https://cookidoo-kerngesund-mcp.vercel.app/mcp
 ```
 
-<sub>The instance I host for family and friends: only Google accounts I added can sign in. Running your own fork? Use your own address.</sub>
+<sub>The instance I host for family and friends: only Google accounts I added can sign in. Opening the address in a browser shows a short page with these steps. Running your own fork? Use your own address; the page shows it automatically, and the repository link lives in `src/constants/project.ts`.</sub>
 
 1. **Download** the skill with the button above.
 2. **Add the skill** in Claude: Plugins → **Add** → Upload plugin, then pick the file.
