@@ -49,6 +49,12 @@ Pure refactor: no behaviour change. Every step ends with `pnpm -s typecheck` cle
 - [ ] 9.4 Preview deploy and a smoke test from Claude (list_recipes, get_recipe on a test recipe); verify both return the same shape as before the refactor
 - [ ] 9.5 Light review of the PR: rename detection (`git diff -M --stat main`), every moved-and-edited file read, import direction re-checked, error texts unchanged; fix findings
 
+## 10. Cookidoo skill (owner decision 2026-12-01: the one exception to "pure refactor")
+
+- [ ] 10.1 Copy the owner's Cookidoo skill (source path from the owner) into `skills/cookidoo/` as plain files
+- [ ] 10.2 Compare the skill with the server as it is (modes and their limits, device rules, manual settings, chip text, `find_image` and credit lines, `delete_recipe` with `confirm_name`, label language) and fix every place where the skill contradicts the server; list the fixes in the PR
+- [ ] 10.3 Add a script that zips `skills/cookidoo/` into `skills/cookidoo.skill` (a zip with the `.skill` extension), commit both, and mention the skill and both forms in `README.md`; verify the `.skill` file unzips to the same files as the folder
+
 ## Workflow follow-up
 
 - Open the PR with `extras:open-pr`; after merge, archive the change with `openspec-archive-change` (no spec sync: the change declares no spec deltas).

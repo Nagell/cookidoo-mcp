@@ -31,3 +31,5 @@ None. This is a behaviour-preserving restructure, so no requirement in `connecto
 - Deployment: the Vercel function entry stays `api/index.ts`; `vercel.json`, `tsconfig.json` (`include: api, src, test`) and `.vercelignore` need no change.
 - Docs: `README.md` lists the source files by name and must follow.
 - Ordering: lands after `add-modes-images-and-labels` is merged and archived, on its own branch.
+
+One exception to the pure refactor (owner decision 2026-12-01): the last tasks add the owner's Cookidoo skill to the repo, as a folder and as a `.skill` zip, checked against what the server does. It changes no server code.
