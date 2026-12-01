@@ -1,13 +1,11 @@
 import { Hono } from "hono";
-import type { Labels } from "../i18n/index.js";
-import { handleMcp } from "../mcp/server.js";
+import { handleMcp, type ToolContext } from "../mcp/server.js";
 import { mountAuthorize } from "./oauth/authorize.js";
 import { mountGoogleCallback } from "./oauth/callback.js";
 import { mountMetadata } from "./oauth/metadata.js";
 import { mountRegister } from "./oauth/register.js";
 import type { AuthVariables, OAuthDeps } from "./oauth/shared.js";
 import { mountToken } from "./oauth/token.js";
-import type { RecipeStore } from "../cookidoo/client.js";
 import { createRateLimiter, requestLog, requireBearer } from "./middleware.js";
 
 export interface AppEnv {
@@ -15,9 +13,9 @@ export interface AppEnv {
 }
 
 export interface AppDeps extends OAuthDeps {
-  store: RecipeStore;
+  store: ToolContext["store"];
   // Label language from COOKIDOO_LOCALE; default German.
-  labels?: Labels;
+  labels?: ToolContext["labels"];
 }
 
 export function createApp(deps: AppDeps): Hono<AppEnv> {

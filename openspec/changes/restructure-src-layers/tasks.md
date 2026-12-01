@@ -39,7 +39,7 @@ Pure refactor: no behaviour change. Every step ends with `pnpm -s typecheck` cle
 ## 8. http
 
 - [x] 8.1 Create `src/http/` (`app.ts`, `middleware.ts`, `oauth/` with `shared.ts`, `metadata.ts`, `register.ts`, `authorize.ts`, `callback.ts`, `token.ts`); delete `src/oauth.ts` and `src/app.ts`; move `oauth.test.ts` to `src/http/oauth/oauth.test.ts`; verify typecheck and tests green
-- [ ] 8.2 Check the import direction (design D3): `api -> http -> mcp -> services -> cookidoo / domain`; verify with a grep per folder that no file imports from a layer above it
+- [x] 8.2 Check the import direction (design D3): `api -> http -> mcp -> services -> cookidoo / domain`; verify with a grep per folder that no file imports from a layer above it
 
 ## 9. Finish
 
