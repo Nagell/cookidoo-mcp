@@ -24,3 +24,23 @@ describe("credit and paths", () => {
     expect(cookidooImagePath("https://img.example/a.jpg")).toBeUndefined();
   });
 });
+
+describe("credit and path edge cases", () => {
+  it("keeps every credit field on one line", () => {
+    const line = creditLine({ title: "Soup", license: "by", license_version: "4.0\n", license_url: "https://cc.test/\nx", source: "https://src.test/a\nb" }, GERMAN);
+    expect(line).not.toMatch(/\n/);
+    expect(line).toContain("Quelle: https://src.test/a b");
+  });
+
+  it("cuts a long title without splitting an emoji", () => {
+    const line = creditLine({ title: `${"a".repeat(118)}🍲🍲🍲`, license: "by" }, GERMAN)!;
+    expect(line).toContain(`"${"a".repeat(118)}🍲…"`);
+    expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(line)).toBe(false);
+  });
+
+  it("reuses only paths on Cookidoo's image CDN", () => {
+    expect(cookidooImagePath("prod/img/customer-recipe/a1.jpg")).toBe("prod/img/customer-recipe/a1.jpg");
+    expect(cookidooImagePath("https://ugc.assets.tmecosys.com/image/upload/{transformation}/prod/img/customer-recipe/a1.jpg")).toBe("prod/img/customer-recipe/a1.jpg");
+    expect(cookidooImagePath("https://elsewhere.example/prod/img/customer-recipe/a1.jpg")).toBeUndefined();
+  });
+});
