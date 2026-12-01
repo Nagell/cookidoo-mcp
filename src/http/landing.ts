@@ -133,11 +133,14 @@ for (const b of document.querySelectorAll("[data-set-lang]")) {
   });
 }
 for (const b of document.querySelectorAll("button[data-copied]")) {
+  // Read the label once, so a second click while "Copied" shows cannot make "Copied" the label.
+  const label = b.textContent;
+  let timer;
   b.addEventListener("click", async () => {
     await navigator.clipboard.writeText(b.previousElementSibling.textContent);
-    const label = b.textContent;
     b.textContent = b.dataset.copied;
-    setTimeout(() => (b.textContent = label), 1500);
+    clearTimeout(timer);
+    timer = setTimeout(() => (b.textContent = label), 1500);
   });
 }
 </script>

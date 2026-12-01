@@ -42,6 +42,13 @@ describe("info page", () => {
     expect(() => loadAuthConfig({ PUBLIC_BASE_URL: BASE, GOOGLE_CLIENT_ID: "g", GOOGLE_CLIENT_SECRET: "s", ALLOWED_EMAILS: "me@example.com", AUTH_SECRET: randomBytes(32).toString("base64") })).toThrow(/REPO_URL/);
   });
 
+  it("turns a clone URL into the web address and refuses one without https", () => {
+    const env = { PUBLIC_BASE_URL: BASE, GOOGLE_CLIENT_ID: "g", GOOGLE_CLIENT_SECRET: "s", ALLOWED_EMAILS: "me@example.com", AUTH_SECRET: randomBytes(32).toString("base64") };
+    expect(loadAuthConfig({ ...env, REPO_URL: "https://github.com/me/fork.git/" }).repoUrl).toBe("https://github.com/me/fork");
+    expect(() => loadAuthConfig({ ...env, REPO_URL: "github.com/me/fork" })).toThrow(/REPO_URL must be the https address/);
+    expect(() => loadAuthConfig({ ...env, REPO_URL: "git@github.com:me/fork.git" })).toThrow(/REPO_URL/);
+  });
+
   it("escapes the address", () => {
     expect(landingPage('https://x.test/"><script>', 'https://r.test/"><b>')).not.toMatch(/"><(script|b)>/);
   });

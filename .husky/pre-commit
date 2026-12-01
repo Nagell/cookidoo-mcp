@@ -1,5 +1,6 @@
 # Rebuild the skill download when its source is part of this commit, from the staged files,
 # and add it to the same commit.
-if git diff --cached --name-only -- skills/cookidoo/ | grep -q .; then
+# Also when only the download itself is staged (changed or deleted), so it is rebuilt, not lost.
+if git diff --cached --name-only -- skills/cookidoo/ skills/cookidoo.skill | grep -q .; then
   python3 scripts/pack-skill.py --index && git add skills/cookidoo.skill
 fi

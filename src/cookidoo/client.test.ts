@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CookidooClient } from "./client.js";
-import { CookidooError } from "./errors.js";
+import { CookidooError, fetchText } from "./errors.js";
 
 const CIAM = "https://ciam.prod.cookidoo.vorwerk-digital.com";
 const cfg = { email: "me@example.com", password: "s3cret-pass", country: "de", locale: "de-DE" };
@@ -11,6 +11,8 @@ interface FakeOptions {
   credentialsAccepted?: boolean;
   expiresIn?: number;
   refreshOk?: boolean;
+  refreshStatus?: number;
+  tokenBody?: string;
   rotateRefresh?: boolean;
   api?: (req: Request, call: number) => Response | Promise<Response>;
   cloudinary?: (req: Request) => Response | Promise<Response>;
@@ -66,11 +68,13 @@ function fakeCookidoo(opts: FakeOptions = {}) {
         const verifier = form.get("code_verifier") ?? "";
         const matches = createHash("sha256").update(verifier).digest("base64url") === challenge;
         if (form.get("code") !== "code-1" || !matches || form.get("client_id") !== "mobile-android") return new Response("invalid_grant", { status: 400 });
+        if (opts.tokenBody !== undefined) return new Response(opts.tokenBody, { status: 200 });
         return tokenResponse("refresh-0");
       }
       calls.refresh++;
       refreshTokensSeen.push(form.get("refresh_token") ?? "");
       if (opts.refreshOk === false) return new Response("invalid_grant", { status: 400 });
+      if (opts.refreshStatus) return new Response("unavailable", { status: opts.refreshStatus });
       refreshCounter++;
       return tokenResponse(opts.rotateRefresh === false ? undefined : `refresh-${refreshCounter}`);
     }
@@ -386,5 +390,47 @@ describe("failed delete", () => {
   it("throws with the status when Cookidoo refuses the DELETE", async () => {
     fakeCookidoo({ api: (req) => (req.method === "DELETE" ? new Response("forbidden", { status: 403 }) : Response.json({})) });
     await expect(new CookidooClient(cfg).deleteRecipe("r1")).rejects.toMatchObject({ stage: "api", status: 403 });
+  });
+});
+
+describe("scan fixes 2026-12-01", () => {
+  it("keeps the tokens and sends no password when the refresh fails with a 5xx", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const fake = fakeCookidoo({ refreshStatus: 503 });
+    const client = new CookidooClient(cfg);
+    await client.getRecipe("r1");
+    vi.setSystemTime(Date.now() + 43200_000);
+    await expect(client.getRecipe("r1")).rejects.toMatchObject({ stage: "refresh", status: 503 });
+    expect(fake.calls.credentials).toBe(1);
+  });
+
+  it("names the stage when the token answer is not JSON", async () => {
+    fakeCookidoo({ tokenBody: "<html>Just a moment…</html>" });
+    await expect(new CookidooClient(cfg).getRecipe("r1")).rejects.toMatchObject({ stage: "token", message: expect.stringContaining("something other than JSON") });
+  });
+
+  it("reports a body that times out as a CookidooError of its stage", async () => {
+    // The headers came back; the body read then hits the timeout, as fetch reports it.
+    const timeout = Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
+    vi.stubGlobal("fetch", async () => new Response(new ReadableStream({ start: (c) => c.error(timeout) }), { status: 200 }));
+    await expect(fetchText("https://cookidoo.de/x", {}, 20_000, "api", "GET x")).rejects.toMatchObject({ stage: "api", status: 0, message: "GET x did not answer within 20 s" });
+  });
+
+  it("treats a non-JSON 2xx to PATCH and DELETE as done", async () => {
+    fakeCookidoo({ api: () => new Response("OK", { status: 200 }) });
+    const client = new CookidooClient(cfg);
+    await expect(client.patchRecipe("r1", { hints: "x" })).resolves.toBeUndefined();
+    await expect(client.deleteRecipe("r1")).resolves.toBeUndefined();
+  });
+
+  it("lists recipes even when one id is not a recipe id", async () => {
+    fakeCookidoo({ api: () => Response.json({ items: [{ recipeId: "ok1", recipeContent: { name: "A" } }, { recipeId: "bad/id", recipeContent: { name: "B" } }] }) });
+    const { items } = await new CookidooClient(cfg).listRecipes();
+    expect(items.map((i) => i.url)).toEqual(["https://cookidoo.de/created-recipes/de-DE/ok1", ""]);
+  });
+
+  it("keeps the login stage when the login fails during an image upload", async () => {
+    fakeCookidoo({ credentialsAccepted: false });
+    await expect(new CookidooClient(cfg).uploadImage(new Uint8Array(4), "image/jpeg")).rejects.toMatchObject({ stage: "credentials" });
   });
 });

@@ -57,8 +57,9 @@ export function planCreate(input: CreateInput, labels: Labels): CreatePlan {
 export async function saveCreate(store: RecipeStore, input: CreateInput, plan: CreatePlan, deps: ServiceDeps) {
   const { meta, built } = plan;
   const id = await store.createRecipe(input.name);
-  const url = store.recipeUrl(id);
+  let url = "";
   try {
+    url = store.recipeUrl(id);
     await store.patchRecipe(id, { ingredients: input.ingredients, steps: built.steps, ...meta, tools: meta.tools ?? DEFAULT_DEVICES });
     const warnings = [...built.warnings];
     // The recipe exists now; an image that fails only costs a warning.
@@ -98,13 +99,19 @@ export async function planUpdate(store: RecipeStore, id: string, input: RecipeIn
     const stored = await store.getRecipe(id);
     if (stored.steps.length > 0) assertStoredStepsFit(stored, input.tools, labels);
   }
+  let uploaded = false;
   if (input.image) {
-    // A new image replaces the old image's credit line (or removes it when the new one needs none).
-    const { path, credit } = await prepareImage(store, input.image, labels, deps.lookup);
-    fields.image = path;
-    const hints = input.hints ?? (await store.getRecipe(id)).hints?.split("\n") ?? [];
-    if (credit || hints.some(isCreditLine)) fields.hints = withCredit(hints.filter((line) => !isCreditLine(line)), credit);
-  } else if (input.hints) {
+    const image = await prepareImage(store, input.image, labels, deps.lookup);
+    fields.image = image.path;
+    uploaded = image.uploaded;
+    if (uploaded) {
+      // A new image replaces the old image's credit line (or removes it when the new one needs none).
+      const hints = input.hints ?? (await store.getRecipe(id)).hints?.split("\n") ?? [];
+      if (image.credit || hints.some(isCreditLine)) fields.hints = withCredit(hints.filter((line) => !isCreditLine(line)), image.credit);
+    }
+  }
+  // A Cookidoo image path (e.g. the image get_recipe returned) is not a new image: its credit stays.
+  if (!uploaded && input.hints) {
     // Same image, new tips: keep the stored image credit, a license may require it.
     const stored = (await store.getRecipe(id)).hints?.split("\n").filter(isCreditLine) ?? [];
     fields.hints = [...input.hints, ...stored.filter((line) => !input.hints!.includes(line))].join("\n");

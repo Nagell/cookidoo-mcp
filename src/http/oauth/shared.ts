@@ -119,7 +119,7 @@ export function redirectWith(
   return url.toString();
 }
 
-// The redirect URIs a client_id was registered with, or undefined if the id is not ours.
+// The verified claims of a client_id (its redirect_uris and client_name), or undefined if the id is not ours.
 export async function readClient(
   deps: OAuthDeps,
   clientId: string,

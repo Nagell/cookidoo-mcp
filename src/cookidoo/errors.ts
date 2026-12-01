@@ -1,7 +1,10 @@
 // Errors from Cookidoo calls, with the stage that failed, and the timeout wrapper every call uses.
 
+import { snippet } from "./normalize.js";
+
 export type LoginStage = "discovery" | "login-page" | "credentials" | "token" | "refresh";
 export type ImageStage = "image-signature" | "image-upload";
+type Stage = LoginStage | ImageStage | "api";
 
 // A failed Cookidoo call: the stage (login step, image step or api), HTTP status and a body snippet.
 export class CookidooError extends Error {
@@ -19,11 +22,28 @@ export class CookidooError extends Error {
 
 // Every outside call gets a timeout, so a stalled answer cannot hold the shared
 // login/refresh lock (and the tools of a warm instance) for Node's default 5 minutes.
-export async function timed(call: (signal: AbortSignal) => Promise<Response>, ms: number, stage: LoginStage | ImageStage | "api", what: string): Promise<Response> {
+export async function timed<T>(call: (signal: AbortSignal) => Promise<T>, ms: number, stage: Stage, what: string): Promise<T> {
   try {
     return await call(AbortSignal.timeout(ms));
   } catch (e) {
     if (e instanceof Error && e.name === "TimeoutError") throw new CookidooError(stage, 0, `${what} did not answer within ${ms / 1000} s`);
     throw e;
+  }
+}
+
+// One request and its whole body under one timeout, so a body that stalls is reported with its stage too.
+export function fetchText(url: string, init: RequestInit, ms: number, stage: Stage, what: string): Promise<{ res: Response; text: string }> {
+  return timed(async (signal) => {
+    const res = await fetch(url, { ...init, signal });
+    return { res, text: await res.text() };
+  }, ms, stage, what);
+}
+
+// The parsed JSON body, or a CookidooError with the stage when the answer is not JSON (a login or challenge page, say).
+export function parseJson(text: string, status: number, stage: Stage, what: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new CookidooError(stage, status, `${what} answered with something other than JSON`, snippet(text));
   }
 }

@@ -33,6 +33,8 @@ export const IMAGE_UPLOAD_PRESET = "prod-customer-recipe-signed";
 // A Cookidoo image path (prod/img/customer-recipe/<id>.jpg), without anchors: each user adds its own.
 export const IMAGE_PATH_PATTERN = String.raw`(?:prod|nonprod)\/img\/customer-recipe\/[A-Za-z0-9_-]+\.(?:bmp|jpe|jpeg|jpg|png)`;
 export const IMAGE_PATH = new RegExp(`^${IMAGE_PATH_PATTERN}$`);
+// Where get_recipe's image URLs point (https://ugc.assets.tmecosys.com/image/upload/{transformation}/<path>).
+export const IMAGE_CDN_HOST = "ugc.assets.tmecosys.com";
 
 // Yield units the Cookidoo editor offers (Flasche, Tasse, Glas, Gramm, Becher, Liter, Unze, Portion, Stück, Scheibe).
 export const YIELD_UNITS = ["bottle", "cup", "glass", "gram", "jar", "litre", "ounce", "portion", "piece", "slice"] as const;

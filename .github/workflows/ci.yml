@@ -24,4 +24,4 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - name: Skill download matches skills/cookidoo/
-        run: python3 scripts/pack-skill.py && git diff --exit-code skills/cookidoo.skill
+        run: python3 scripts/pack-skill.py && git ls-files --error-unmatch skills/cookidoo.skill && git diff --exit-code skills/cookidoo.skill

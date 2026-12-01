@@ -73,6 +73,8 @@ function levenshtein(a: string, b: string): number {
 }
 
 function closest(value: string, options: string[]): string | undefined {
+  // The hint is a convenience; skip it for very long input rather than spend seconds on it.
+  if (value.length > 200) return undefined;
   let best: string | undefined;
   let bestScore = Infinity;
   for (const o of options) {

@@ -1,4 +1,4 @@
-// English: the texts the Cookidoo editor writes on cookidoo.co.uk (en-GB).
+// English: the texts the Cookidoo editor writes on cookidoo.co.uk (en-GB), plus our own credit and guide wording.
 // A new language is a copy of this file filled from the editor page
 // https://cookidoo.<cc>/created-recipes/<locale>/<id>/edit/ingredients-and-preparation-steps?active=steps
 // (see openspec/changes/archive/2026-12-01-add-modes-images-and-labels/editor-inventory.md,

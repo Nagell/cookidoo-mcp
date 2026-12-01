@@ -198,3 +198,12 @@ describe("one action per step", () => {
     expect(one.warnings).toEqual([]);
   });
 });
+
+describe("unknown ingredient hint", () => {
+  it("answers fast for a very long unknown chip, without a hint", () => {
+    const long = "x".repeat(5000);
+    const started = Date.now();
+    expect(() => buildSteps([{ parts: [{ ingredient: long }] }], ["y".repeat(5000)])).toThrow(/is not in the ingredient list\. Chips/);
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+});
