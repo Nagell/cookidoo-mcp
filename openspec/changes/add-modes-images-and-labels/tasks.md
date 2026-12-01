@@ -40,4 +40,4 @@
 ## 6. Refactor and bug check
 - [x] 6.1 Refactor: simplify the code touched by this change and v1 (duplicate helpers, long functions in tools.ts and recipe-builder.ts, naming); behaviour unchanged, all tests green
 - [x] 6.2 Verify the change against its specs (`openspec-verify-change`)
-- [ ] 6.3 Open the PR and run the full review (`base:review-mr`), then fix the findings (`base:resolve-review`)
+- [x] 6.3 Open the PR and run the full review (`base:review-mr`), then fix the findings (`base:resolve-review`)
