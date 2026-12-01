@@ -192,3 +192,25 @@ describe("settings without a time", () => {
     expect(rebuilt.text).toBe(captured.text);
   });
 });
+
+describe("label warnings match each value next to its unit", () => {
+  const warn = (setting: Record<string, unknown>, tools?: string[]) =>
+    buildSteps([{ parts: [{ setting: setting as never }] }], ingredients, tools ? { tools } : {}).warnings;
+
+  it("catches the mismatches the review measured", () => {
+    expect(warn({ time_s: 5, speed: "5", text: "5 Sek./Stufe 5.5" })).toEqual([expect.stringContaining("does not mention speed 5")]);
+    expect(warn({ time_s: 3, speed: "1", text: "3 Sek./Stufe 1,5" })).toEqual([expect.stringContaining("does not mention speed 1")]);
+    expect(warn({ time_s: 5, speed: "5", text: "5 Sek./Stufe 4" })).toEqual([expect.stringContaining("does not mention speed 5")]);
+    expect(warn({ time_s: 3, speed: "4", text: "3.5 Sek./Stufe 4" })).toEqual([expect.stringContaining("does not mention the time")]);
+    expect(warn({ time_s: 600, speed: "3", temp: "varoma", text: "10 Min./120°C/Stufe 3" }, ["TM6"])).toEqual([expect.stringContaining("does not mention Varoma")]);
+    expect(warn({ time_s: 120, speed: "soft", text: "2 Min./Stufe 5" })).toEqual([expect.stringContaining("names a speed number, but speed is soft")]);
+  });
+
+  it("stays quiet for labels the editor writes", () => {
+    expect(warn({ time_s: 90, speed: "1", temp: 100, reverse: true, text: "1 Min. 30 Sek./100°C//Stufe 1" })).toEqual([]);
+    expect(warn({ time_s: 3, speed: "5", text: "3 sec/speed 5" })).toEqual([]);
+    expect(warn({ time_s: 600, speed: "1", temp: "varoma", text: "10 Min./Varoma/Stufe 1" }, ["TM6"])).toEqual([]);
+    expect(warn({ time_s: 60, speed: "1", text: "1 Min./Stufe 1.0" })).toEqual([]);
+    expect(warn({ time_s: 120, speed: "soft", text: "2 Min./Stufe soft" })).toEqual([]);
+  });
+});

@@ -138,17 +138,29 @@ export function normalizeLabel(text: string, opts: { reverse?: boolean; soft?: b
   return out;
 }
 
-// Locale-neutral check that the label mentions the values (digits only).
-function mismatchWarnings(s: SettingInput, where: string): string[] {
+// Checks that the label mentions the values, each next to its own unit (German or English),
+// so "Stufe 5.5" does not count as speed 5 and the time's 5 does not count as speed 5.
+// `original` is the text Claude sent, before the soft and reverse symbols were filled in.
+function mismatchWarnings(s: SettingInput, where: string, original = s.text): string[] {
   const text = s.text.replace(/,/g, ".");
-  const has = (n: number | string) => new RegExp(`(^|[^0-9.])${String(n).replace(".", "\\.")}([^0-9]|$)`).test(text);
+  // n, not followed by another digit or by a decimal other than .0 ("Stufe 1.0" is speed 1).
+  const num = (n: number | string) => `(?<![0-9.])${String(n).replace(".", "\\.")}(?![0-9])(?!\\.[1-9])`;
+  const has = (pattern: string) => new RegExp(pattern, "i").test(text);
   const out: string[] = [];
   const speed = normalizeSpeed(String(s.speed));
-  if (speed && speed !== "soft" && !has(speed)) out.push(`${where}: setting text "${s.text}" does not mention speed ${speed}`);
-  if (typeof s.temp === "number" && !has(s.temp)) out.push(`${where}: setting text "${s.text}" does not mention ${s.temp} °C`);
+  if (speed && speed !== "soft" && !has(`(?:stufe|speed)[^0-9]{0,12}${num(speed)}`)) out.push(`${where}: setting text "${s.text}" does not mention speed ${speed}`);
+  if (typeof s.temp === "number" && !has(`${num(s.temp)}\\s*°`)) out.push(`${where}: setting text "${s.text}" does not mention ${s.temp} °C`);
+  if (typeof s.temp === "string" && !/varoma/i.test(s.text)) out.push(`${where}: setting text "${s.text}" does not mention Varoma`);
+  if (speed === "soft" && /(?:stufe|speed)\s*\d/i.test(original)) {
+    out.push(`${where}: setting text "${original}" names a speed number, but speed is soft; the label now shows soft stirring`);
+  }
+  const unit = `\\s*(?:min|sek|sec|s\\b)`;
   const minutes = Math.floor((s.time_s ?? 0) / 60);
   const seconds = (s.time_s ?? 0) % 60;
-  const timeOk = s.time_s === undefined || has(s.time_s) || (minutes > 0 && has(minutes) && (seconds === 0 || has(seconds)));
+  const timeOk =
+    s.time_s === undefined ||
+    has(num(s.time_s) + unit) ||
+    (minutes > 0 && has(num(minutes) + unit) && (seconds === 0 || has(num(seconds) + unit)));
   if (!timeOk) out.push(`${where}: setting text "${s.text}" does not mention the time (${s.time_s} s)`);
   // The flags drive the machine; the words only label it. Catch labels that promise what the flags don't set.
   if (!s.reverse && (REVERSE_WORD.test(s.text) || s.text.includes(REVERSE_SYMBOL))) {
@@ -195,7 +207,7 @@ export function buildSteps(steps: StepInput[], ingredients: string[], options: B
       } else if ("setting" in part) {
         const data = settingData(part.setting, at, tools);
         const label = normalizeLabel(part.setting.text, { reverse: part.setting.reverse, soft: data.speed === "soft", speedWord: labels.speed });
-        warnings.push(...mismatchWarnings({ ...part.setting, text: label }, at));
+        warnings.push(...mismatchWarnings({ ...part.setting, text: label }, at, part.setting.text));
         annotations.push({ type: "TTS", data, position: { offset: text.length, length: label.length } });
         text += label;
       } else {
