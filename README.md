@@ -67,7 +67,7 @@ Server address:
 https://cookidoo-kerngesund-mcp.vercel.app/mcp
 ```
 
-<sub>The instance I host for family and friends: only Google accounts I added can sign in. Running your own fork? Use your own address.</sub>
+<sub>The instance I host for family and friends: only Google accounts I added can sign in. Opening the address in a browser shows a short page with these steps. Running your own fork? Use your own address; the page shows it automatically, and set `REPO_URL` to your repository.</sub>
 
 1. **Download** the skill with the button above.
 2. **Add the skill** in Claude: Plugins → **Add** → Upload plugin, then pick the file.
@@ -168,6 +168,9 @@ pnpm dlx vercel link --yes --project cookidoo-mcp
 
 # Public URL of the deployment, no trailing slash
 pnpm dlx vercel env add PUBLIC_BASE_URL --environment production --value "https://<project>.vercel.app" --yes
+
+# Your copy of this repository: the info page at / links to it and to the skill download there
+pnpm dlx vercel env add REPO_URL --environment production --value "https://github.com/<you>/cookidoo-mcp" --yes
 
 # Your Cookidoo account. For the password, Vercel asks for the value
 # (or set it in the dashboard instead: Project → Settings → Environment Variables)

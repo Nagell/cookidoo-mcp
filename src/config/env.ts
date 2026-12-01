@@ -3,6 +3,8 @@ import { deriveKeys, type Keys } from "../auth/tokens.js";
 export interface AuthConfig {
   baseUrl: string;
   resource: string;
+  // The project repository (REPO_URL); the info page links to it and to the skill download there.
+  repoUrl: string;
   googleClientId: string;
   googleClientSecret: string;
   allowedEmails: Set<string>;
@@ -30,6 +32,7 @@ export function loadAuthConfig(
   return {
     baseUrl,
     resource: `${baseUrl}/mcp`,
+    repoUrl: required(env, "REPO_URL").replace(/\/+$/, ""),
     googleClientId: required(env, "GOOGLE_CLIENT_ID"),
     googleClientSecret: required(env, "GOOGLE_CLIENT_SECRET"),
     allowedEmails: new Set(
