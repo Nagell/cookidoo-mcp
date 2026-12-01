@@ -60,47 +60,78 @@ const ENGLISH: PageText = {
 };
 
 function section(t: PageText, address: string, repo: string): string {
-  return `<section lang="${t.lang}">
+  return `<section lang="${t.lang}" data-title="${t.title}">
 <h1>${t.title}</h1>
-<p>${t.intro}</p>
+<p class="intro">${t.intro}</p>
 <h2>${t.address}</h2>
-<div class="address"><code>${address}</code><button type="button" data-copied="${t.copied}">${t.copy}</button></div>
+<div class="address"><code>${address}</code><button type="button" class="copy" data-copied="${t.copied}">${t.copy}</button></div>
 <p class="note">${t.notInBrowser}</p>
-<ol>${t.steps.map((s) => `<li>${s}</li>`).join("")}</ol>
+<ol class="steps">${t.steps.map((s) => `<li>${s}</li>`).join("")}</ol>
 <p class="note">${t.allowed}</p>
-<p><a class="button" href="${repo}/raw/main/skills/cookidoo.skill">${t.links}</a> <a href="${repo}">${t.repo}</a></p>
+<p class="links"><a class="button" href="${repo}/raw/main/skills/cookidoo.skill">${t.links}</a><a href="${repo}">${t.repo}</a></p>
 </section>`;
 }
 
 // The whole page; `resource` is the server's /mcp address, `repoUrl` the project repository (both from the config).
+// Both languages are in the page; the switcher only shows one and hides the other (German without JavaScript).
 export function landingPage(resource: string, repoUrl: string): string {
   const address = escape(resource);
   const repo = escape(repoUrl);
   return `<!doctype html>
-<html lang="de">
+<html lang="de" data-lang="de">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Cookidoo für Claude</title>
+<title>${GERMAN.title}</title>
 <style>
-:root { color-scheme: light dark; --accent: #c0562f; }
-body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
-h1 { font-size: 1.5rem; margin-bottom: .25rem; }
-h2 { font-size: 1rem; margin: 1.25rem 0 .5rem; }
-section + section { border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent); margin-top: 2.5rem; padding-top: 1rem; }
-.address { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
-code { font-size: .95rem; padding: .4rem .6rem; border-radius: .4rem; background: color-mix(in srgb, currentColor 10%, transparent); word-break: break-all; }
-button, .button { font: inherit; padding: .4rem .9rem; border-radius: .4rem; border: 0; background: var(--accent); color: #fff; cursor: pointer; text-decoration: none; display: inline-block; }
-.note { font-size: .9rem; opacity: .75; }
-li { margin: .3rem 0; }
-a { color: var(--accent); }
+:root { color-scheme: light dark; --accent: #c0562f; --muted: color-mix(in srgb, CanvasText 60%, Canvas); --line: color-mix(in srgb, CanvasText 14%, Canvas); }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 1.5rem 1rem; font: 16px/1.55 system-ui, sans-serif; background: color-mix(in srgb, CanvasText 5%, Canvas); }
+main { width: 100%; max-width: 34rem; background: Canvas; border: 1px solid var(--line); border-radius: 1.25rem; padding: 1.75rem 1.75rem 1.5rem; box-shadow: 0 10px 30px color-mix(in srgb, CanvasText 8%, transparent); }
+.lang { display: flex; justify-content: center; gap: .4rem; margin-bottom: 1.25rem; }
+.lang button { font: inherit; font-size: .85rem; padding: .3rem .9rem; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+.lang button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+html[data-lang="de"] section[lang="en"], html[data-lang="en"] section[lang="de"] { display: none; }
+h1 { font-size: 1.5rem; margin: 0 0 .5rem; text-align: center; }
+.intro { text-align: center; color: var(--muted); margin: 0 0 1.25rem; }
+h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 .4rem; }
+.address { display: flex; gap: .5rem; align-items: stretch; }
+code { flex: 1; font-size: .9rem; padding: .55rem .7rem; border-radius: .6rem; background: color-mix(in srgb, CanvasText 7%, Canvas); word-break: break-all; }
+.copy, .button { font: inherit; font-size: .9rem; padding: .55rem 1rem; border-radius: .6rem; border: 0; background: var(--accent); color: #fff; cursor: pointer; text-decoration: none; display: inline-block; }
+.note { font-size: .85rem; color: var(--muted); margin: .45rem 0 0; }
+.steps { list-style: none; counter-reset: step; padding: 0; margin: 1.25rem 0 0; }
+.steps li { counter-increment: step; position: relative; padding: 0 0 .7rem 2.3rem; }
+.steps li::before { content: counter(step); position: absolute; left: 0; top: .05rem; width: 1.6rem; height: 1.6rem; border-radius: 50%; display: grid; place-items: center; font-size: .8rem; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, Canvas); }
+.links { display: flex; gap: 1rem; align-items: center; justify-content: center; flex-wrap: wrap; margin: 1.25rem 0 0; }
+.links a:not(.button) { color: var(--accent); }
 </style>
 </head>
 <body>
+<main>
+<div class="lang" role="group" aria-label="Sprache / Language">
+<button type="button" data-set-lang="de" aria-pressed="true">Deutsch</button>
+<button type="button" data-set-lang="en" aria-pressed="false">English</button>
+</div>
 ${section(GERMAN, address, repo)}
 ${section(ENGLISH, address, repo)}
+</main>
 <script>
+const root = document.documentElement;
+function show(lang) {
+  root.dataset.lang = root.lang = lang;
+  document.title = document.querySelector('section[lang="' + lang + '"]').dataset.title;
+  for (const b of document.querySelectorAll("[data-set-lang]")) b.setAttribute("aria-pressed", String(b.dataset.setLang === lang));
+}
+let saved = null;
+try { saved = localStorage.getItem("lang"); } catch {}
+show(saved === "de" || saved === "en" ? saved : navigator.language.toLowerCase().startsWith("de") ? "de" : "en");
+for (const b of document.querySelectorAll("[data-set-lang]")) {
+  b.addEventListener("click", () => {
+    show(b.dataset.setLang);
+    try { localStorage.setItem("lang", b.dataset.setLang); } catch {}
+  });
+}
 for (const b of document.querySelectorAll("button[data-copied]")) {
   b.addEventListener("click", async () => {
     await navigator.clipboard.writeText(b.previousElementSibling.textContent);
