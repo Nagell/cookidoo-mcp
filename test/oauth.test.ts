@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { loadAuthConfig, type AuthConfig } from "../src/config.js";
+import { deriveKeys } from "../src/crypto.js";
 import type { GoogleAuth, GoogleIdentity } from "../src/google.js";
 import { fakeStore } from "./fake-store.js";
 
@@ -255,6 +256,24 @@ describe("refresh and revocation", () => {
     expect((await listTools(app, next.access_token)).status).toBe(200);
   });
 
+  it("ends a sign-in after 90 days, however often it is refreshed", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { app } = setup();
+    const id = await clientId(app);
+    let rt = (await tokens(app, id)).refresh_token;
+    const day = 24 * 3600 * 1000;
+    for (let i = 0; i < 3; i++) {
+      vi.setSystemTime(Date.now() + 29 * day);
+      const res = await token(app, { grant_type: "refresh_token", refresh_token: rt, client_id: id });
+      expect(res.status, `refresh ${i + 1}`).toBe(200);
+      rt = ((await res.json()) as { refresh_token: string }).refresh_token;
+    }
+    vi.setSystemTime(Date.now() + 4 * day); // day 91
+    const late = await token(app, { grant_type: "refresh_token", refresh_token: rt, client_id: id });
+    expect(late.status).toBe(400);
+    expect(await late.text()).toMatch(/invalid_grant/);
+  });
+
   it("invalidates client_id, codes and tokens when AUTH_SECRET rotates", async () => {
     const { app } = setup();
     const id = await clientId(app);
@@ -296,5 +315,16 @@ describe("logging", () => {
     for (const secret of [id, code, t.access_token, t.refresh_token, "google-code", "claude-state", verifier]) {
       expect(logged).not.toContain(secret);
     }
+  });
+});
+
+describe("AUTH_SECRET", () => {
+  it("needs real base64 of at least 32 random bytes", () => {
+    expect(() => deriveKeys(randomBytes(32).toString("base64"))).not.toThrow();
+    expect(() => deriveKeys(randomBytes(48).toString("base64"))).not.toThrow();
+    // A passphrase whose stray characters base64 would skip, too few bytes, one repeated byte.
+    expect(() => deriveKeys("my cookidoo secret, it is very long and nobody will guess it!!")).toThrow(/openssl rand/);
+    expect(() => deriveKeys(randomBytes(31).toString("base64"))).toThrow(/at least 32/);
+    expect(() => deriveKeys("A".repeat(44))).toThrow(/random bytes/);
   });
 });

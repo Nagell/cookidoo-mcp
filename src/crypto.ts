@@ -30,10 +30,15 @@ export interface TokenOptions {
 export type Claims = JWTPayload & Record<string, unknown>;
 
 export function deriveKeys(secret: string): Keys {
+  // Node's base64 decoder silently skips characters outside the alphabet, so a long
+  // passphrase could pass a byte count. Require real base64 (it must round-trip) of at
+  // least 32 bytes, and refuse one repeated byte, the most common placeholder.
   const raw = Buffer.from(secret, "base64");
-  if (raw.length < 32)
+  const canonical = raw.toString("base64");
+  const strictBase64 = secret.replace(/=+$/, "") === canonical.replace(/=+$/, "");
+  if (!strictBase64 || raw.length < 32 || raw.every((byte) => byte === raw[0]))
     throw new Error(
-      "AUTH_SECRET must be at least 32 random bytes, base64-encoded",
+      "AUTH_SECRET must be at least 32 random bytes, base64-encoded (generate it with: openssl rand -base64 32)",
     );
   const derive = (info: string) =>
     new Uint8Array(hkdfSync("sha256", raw, new Uint8Array(0), info, 32));

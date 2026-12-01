@@ -3,17 +3,28 @@
 // code units, which is what JS string indices are) and validates values.
 
 import type { RecipeAnnotation, RecipeStep } from "./cookidoo.js";
+import { ValidationError } from "./errors.js";
+import { GERMAN, type Labels } from "./labels.js";
+import { buildMode, type ModeInput } from "./modes.js";
 
 export interface SettingInput {
-  time_s: number;
+  // Optional: the web editor also saves settings without a time (speed and direction only).
+  time_s?: number;
   temp?: number | string;
   speed: string;
   reverse?: boolean;
   text: string;
 }
 
-// New part kinds (e.g. `mode`) can be added to this union later.
-export type StepPart = { text: string } | { ingredient: string } | { setting: SettingInput };
+// `text` on an ingredient part is the chip text shown in the step ("Zwiebeln");
+// `ingredient` stays the exact ingredient line it weighs ("2 Zwiebeln, halbiert").
+export type StepPart = { text: string } | { ingredient: string; text?: string } | { setting: SettingInput } | { mode: ModeInput };
+
+export interface BuildOptions {
+  labels?: Labels;
+  // Devices the recipe is for; decides which modes and temperatures are allowed. Default TM7.
+  tools?: readonly string[];
+}
 
 export interface StepInput {
   parts: StepPart[];
@@ -24,16 +35,13 @@ export interface BuildResult {
   warnings: string[];
 }
 
-export class ValidationError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "ValidationError";
-  }
-}
+export { ValidationError };
 
-// Manual settings in the editor and the API: 37, 40–120 in 5° steps, 98. 140–160 °C exists only in the Anbraten mode.
+// Manual settings in the editor: 37, 40–120 in 5° steps, 98; Varoma only on TM6/TM5. 140–160 °C exists only in the browning mode.
 const ALLOWED_TEMPS = new Set<number>([37, 98, ...range(40, 120, 5)]);
-const ALLOWED_TEMPS_TEXT = "37, 40–120 in 5° steps, or 98 (140–160 °C only in the Anbraten mode, not supported yet)";
+const ALLOWED_TEMPS_TEXT = '37, 40–120 in 5° steps, 98, or "varoma" on TM6/TM5 (140–160 °C: use the browning mode)';
+// The editor's longest manual setting.
+const MAX_MANUAL_S = 99 * 60;
 const ALLOWED_SPEEDS_TEXT = '"soft" or 0.5–10 in 0.5 steps';
 
 function range(from: number, to: number, step: number): number[] {
@@ -77,23 +85,27 @@ function closest(value: string, options: string[]): string | undefined {
   return best;
 }
 
-function settingData(s: SettingInput, where: string): Record<string, unknown> {
+function settingData(s: SettingInput, where: string, tools: readonly string[]): Record<string, unknown> {
   if (typeof s.text !== "string" || s.text.trim() === "") throw new ValidationError(`${where}: setting needs a non-empty "text" (the label the user sees, e.g. "3 Sek./Stufe 5")`);
-  if (!Number.isInteger(s.time_s) || s.time_s <= 0) throw new ValidationError(`${where}: time_s must be a positive whole number of seconds`);
-  if (typeof s.temp === "string") {
-    throw new ValidationError(
-      `${where}: ${s.temp.toLowerCase() === "varoma" ? "Varoma is not supported yet (it comes with the steaming mode)" : `temperature must be a number (${ALLOWED_TEMPS_TEXT})`}`,
-    );
+  if (s.time_s !== undefined && (!Number.isInteger(s.time_s) || s.time_s <= 0)) throw new ValidationError(`${where}: time_s must be a positive whole number of seconds`);
+  if (s.time_s !== undefined && s.time_s > MAX_MANUAL_S) throw new ValidationError(`${where}: time_s ${s.time_s} is longer than the Cookidoo editor's 99 minutes (${MAX_MANUAL_S} s)`);
+  const varoma = typeof s.temp === "string" && s.temp.trim().toLowerCase() === "varoma";
+  if (typeof s.temp === "string" && !varoma) throw new ValidationError(`${where}: temperature must be a number (${ALLOWED_TEMPS_TEXT})`);
+  // The TM7 editor offers no manual Varoma (only the steaming mode); TM6 and TM5 do.
+  if (varoma && tools.includes("TM7")) {
+    throw new ValidationError(`${where}: manual Varoma is not available on the TM7; use the steaming mode, or set tools to TM6/TM5 only`);
   }
-  if (s.temp !== undefined && !ALLOWED_TEMPS.has(s.temp)) throw new ValidationError(`${where}: temperature ${s.temp} °C is not allowed; use ${ALLOWED_TEMPS_TEXT}`);
+  if (typeof s.temp === "number" && !ALLOWED_TEMPS.has(s.temp)) throw new ValidationError(`${where}: temperature ${s.temp} °C is not allowed; use ${ALLOWED_TEMPS_TEXT}`);
   const speed = normalizeSpeed(String(s.speed));
   if (!speed) throw new ValidationError(`${where}: speed "${s.speed}" is not allowed; use ${ALLOWED_SPEEDS_TEXT}`);
   // Basis: the Cookidoo web editor disables speeds above 6 whenever a temperature is set.
   if (s.temp !== undefined && speed !== "soft" && Number(speed) > 6) {
     throw new ValidationError(`${where}: speed ${speed} with heat is not allowed; the Cookidoo web editor disables speeds above 6 when a temperature is set`);
   }
-  const data: Record<string, unknown> = { time: s.time_s, speed };
-  if (s.temp !== undefined) data.temperature = { value: String(s.temp), unit: "C" };
+  const data: Record<string, unknown> = { ...(s.time_s !== undefined ? { time: s.time_s } : {}), speed };
+  // Varoma as the editor writes it: with "C" when a TM6 is selected, without a unit for TM5 only.
+  if (varoma) data.temperature = tools.includes("TM6") ? { value: "varoma", unit: "C" } : { value: "varoma" };
+  else if (s.temp !== undefined) data.temperature = { value: String(s.temp), unit: "C" };
   if (s.reverse) data.direction = "CCW";
   return data;
 }
@@ -108,34 +120,47 @@ const SOFT_WORD = /\b(?:soft|sanft\S*|gentle(?:\s+stir\S*)?)/i;
 // Fill in the Thermomix symbols as official recipes write them, e.g.
 // "20 Min./120°C//Stufe " (r784904). Claude may write readable
 // text ("Linkslauf", "Stufe soft") or leave the symbol out.
-export function normalizeLabel(text: string, opts: { reverse?: boolean; soft?: boolean }): string {
+export function normalizeLabel(text: string, opts: { reverse?: boolean; soft?: boolean; speedWord?: string }): string {
+  const speedWord = opts.speedWord ?? GERMAN.speed;
   let out = text;
   if (opts.reverse && !out.includes(REVERSE_SYMBOL)) {
     if (REVERSE_WORD.test(out)) out = out.replace(REVERSE_WORD, REVERSE_SYMBOL);
     else if (out.includes("//")) out = out.replace("//", `/${REVERSE_SYMBOL}/`);
-    else if (/Stufe/i.test(out)) out = out.replace(/Stufe/i, (m) => `${REVERSE_SYMBOL}/${m}`);
+    else if (/Stufe|speed/i.test(out)) out = out.replace(/Stufe|speed/i, (m) => `${REVERSE_SYMBOL}/${m}`);
     else out = `${out}/${REVERSE_SYMBOL}`;
   }
   if (opts.soft && !out.includes(SOFT_SYMBOL)) {
     const speedPart = /(Stufe|speed)(?:\s+(?:\d+(?:[.,]\d+)?|soft|sanft\S*|gentle))?/i;
     if (speedPart.test(out)) out = out.replace(speedPart, (_m, word: string) => `${word} ${SOFT_SYMBOL}`);
-    else if (SOFT_WORD.test(out)) out = out.replace(SOFT_WORD, `Stufe ${SOFT_SYMBOL}`);
-    else out = `${out}/Stufe ${SOFT_SYMBOL}`;
+    else if (SOFT_WORD.test(out)) out = out.replace(SOFT_WORD, `${speedWord} ${SOFT_SYMBOL}`);
+    else out = `${out}/${speedWord} ${SOFT_SYMBOL}`;
   }
   return out;
 }
 
-// Locale-neutral check that the label mentions the values (digits only).
-function mismatchWarnings(s: SettingInput, where: string): string[] {
+// Checks that the label mentions the values, each next to its own unit (German or English),
+// so "Stufe 5.5" does not count as speed 5 and the time's 5 does not count as speed 5.
+// `original` is the text Claude sent, before the soft and reverse symbols were filled in.
+function mismatchWarnings(s: SettingInput, where: string, original = s.text): string[] {
   const text = s.text.replace(/,/g, ".");
-  const has = (n: number | string) => new RegExp(`(^|[^0-9.])${String(n).replace(".", "\\.")}([^0-9]|$)`).test(text);
+  // n, not followed by another digit or by a decimal other than .0 ("Stufe 1.0" is speed 1).
+  const num = (n: number | string) => `(?<![0-9.])${String(n).replace(".", "\\.")}(?![0-9])(?!\\.[1-9])`;
+  const has = (pattern: string) => new RegExp(pattern, "i").test(text);
   const out: string[] = [];
   const speed = normalizeSpeed(String(s.speed));
-  if (speed && speed !== "soft" && !has(speed)) out.push(`${where}: setting text "${s.text}" does not mention speed ${speed}`);
-  if (typeof s.temp === "number" && !has(s.temp)) out.push(`${where}: setting text "${s.text}" does not mention ${s.temp} °C`);
-  const minutes = Math.floor(s.time_s / 60);
-  const seconds = s.time_s % 60;
-  const timeOk = has(s.time_s) || (minutes > 0 && has(minutes) && (seconds === 0 || has(seconds)));
+  if (speed && speed !== "soft" && !has(`(?:stufe|speed)[^0-9]{0,12}${num(speed)}`)) out.push(`${where}: setting text "${s.text}" does not mention speed ${speed}`);
+  if (typeof s.temp === "number" && !has(`${num(s.temp)}\\s*°`)) out.push(`${where}: setting text "${s.text}" does not mention ${s.temp} °C`);
+  if (typeof s.temp === "string" && !/varoma/i.test(s.text)) out.push(`${where}: setting text "${s.text}" does not mention Varoma`);
+  if (speed === "soft" && /(?:stufe|speed)\s*\d/i.test(original)) {
+    out.push(`${where}: setting text "${original}" names a speed number, but speed is soft; the label now shows soft stirring`);
+  }
+  const unit = `\\s*(?:min|sek|sec|s\\b)`;
+  const minutes = Math.floor((s.time_s ?? 0) / 60);
+  const seconds = (s.time_s ?? 0) % 60;
+  const timeOk =
+    s.time_s === undefined ||
+    has(num(s.time_s) + unit) ||
+    (minutes > 0 && has(num(minutes) + unit) && (seconds === 0 || has(num(seconds) + unit)));
   if (!timeOk) out.push(`${where}: setting text "${s.text}" does not mention the time (${s.time_s} s)`);
   // The flags drive the machine; the words only label it. Catch labels that promise what the flags don't set.
   if (!s.reverse && (REVERSE_WORD.test(s.text) || s.text.includes(REVERSE_SYMBOL))) {
@@ -147,7 +172,12 @@ function mismatchWarnings(s: SettingInput, where: string): string[] {
   return out;
 }
 
-export function buildSteps(steps: StepInput[], ingredients: string[]): BuildResult {
+// Browning and steaming exist only on the TM7 (the TM6/TM5 editor hides them).
+const TM7_ONLY_MODES = new Set(["browning", "steaming"]);
+
+export function buildSteps(steps: StepInput[], ingredients: string[], options: BuildOptions = {}): BuildResult {
+  const labels = options.labels ?? GERMAN;
+  const tools = options.tools ?? ["TM7"];
   if (steps.length === 0) throw new ValidationError("A recipe needs at least one step");
   const known = new Set(ingredients);
   const warnings: string[] = [];
@@ -163,12 +193,21 @@ export function buildSteps(steps: StepInput[], ingredients: string[]): BuildResu
           const hint = closest(part.ingredient, ingredients);
           throw new ValidationError(`${at}: ingredient "${part.ingredient}" is not in the ingredient list${hint ? `; closest is "${hint}"` : ""}. Chips must match an ingredient line exactly.`);
         }
-        annotations.push({ type: "INGREDIENT", data: { description: part.ingredient }, position: { offset: text.length, length: part.ingredient.length } });
-        text += part.ingredient;
+        const chip = part.text ?? part.ingredient;
+        if (chip.trim() === "") throw new ValidationError(`${at}: chip text must not be empty`);
+        annotations.push({ type: "INGREDIENT", data: { description: part.ingredient }, position: { offset: text.length, length: chip.length } });
+        text += chip;
+      } else if ("mode" in part) {
+        if (TM7_ONLY_MODES.has(part.mode.name) && tools.some((t) => t !== "TM7")) {
+          throw new ValidationError(`${at}: the ${part.mode.name} mode exists only on the TM7; set tools to ["TM7"]`);
+        }
+        const mode = buildMode(part.mode, labels, at);
+        annotations.push({ type: "MODE", name: part.mode.name, ...(mode.data ? { data: mode.data } : {}), position: { offset: text.length, length: mode.label.length } });
+        text += mode.label;
       } else if ("setting" in part) {
-        const data = settingData(part.setting, at);
-        const label = normalizeLabel(part.setting.text, { reverse: part.setting.reverse, soft: data.speed === "soft" });
-        warnings.push(...mismatchWarnings({ ...part.setting, text: label }, at));
+        const data = settingData(part.setting, at, tools);
+        const label = normalizeLabel(part.setting.text, { reverse: part.setting.reverse, soft: data.speed === "soft", speedWord: labels.speed });
+        warnings.push(...mismatchWarnings({ ...part.setting, text: label }, at, part.setting.text));
         annotations.push({ type: "TTS", data, position: { offset: text.length, length: label.length } });
         text += label;
       } else {

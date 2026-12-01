@@ -62,6 +62,8 @@ It runs on Vercel, so it works from the phone with your computer off. Verified e
 
 Claude writes the step text. The server attaches the settings and chips, computes the positions, fills in the Thermomix symbols (U+E003 reverse, U+E002 soft) from readable words like "Linkslauf"/"reverse" or "Stufe soft", and validates values the way the Cookidoo editor does. If something looks off it hands back warnings instead of silently saving a broken step: label and values that disagree, a label that says reverse or soft without the flag set, or more than one cooking action in a single step.
 
+The seven editor modes (Teig kneten, Turbo, Anbraten, Dampfgaren with the Varoma, Pürieren, Erwärmen, Reis kochen) work too. For those the server writes the label itself, exactly as the Cookidoo editor does, in German or English depending on `COOKIDOO_LOCALE`. A recipe can get a photo, either from a link or from an openly licensed image search, with the credit added to the tips.
+
 ```text
 Claude (Desktop / web / mobile)
    |  MCP over Streamable HTTP, OAuth 2.1 + PKCE
@@ -77,12 +79,14 @@ Cookidoo (Vorwerk CIAM + recipe endpoints)
 
 | Tool            | What it does                                                                                         |
 | --------------- | ---------------------------------------------------------------------------------------------------- |
-| `create_recipe` | Creates a recipe with ingredients, steps, settings, yield and hints                                  |
-| `update_recipe` | Updates ingredients and steps together, or tools/times/yield/hints alone. No renaming                |
+| `create_recipe` | Creates a recipe with ingredients, steps (settings, modes, chips), yield, hints, devices and a photo |
+| `update_recipe` | Updates ingredients and steps together, or devices/times/yield/hints/photo alone. No renaming        |
 | `get_recipe`    | Returns a recipe with its steps as editable parts                                                    |
 | `list_recipes`  | Lists your Created Recipes                                                                           |
+| `find_image`    | Searches openly licensed photos (Openverse) and returns license, author and source                   |
+| `delete_recipe` | Deletes one recipe, only when you confirm its exact name                                             |
 
-There is no delete tool, on purpose. Yield units: bottle, cup, glass, gram, jar, litre, ounce, portion, piece, slice.
+Yield units: bottle, cup, glass, gram, jar, litre, ounce, portion, piece, slice. Devices: TM7 (default), TM6, TM5. Browning and steaming exist only on the TM7, manual Varoma only on TM6/TM5 recipes, the same as in the editor.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -198,6 +202,11 @@ with guided-cooking settings for every step. Put the source link in the tips
 and save it to Cookidoo.
 ```
 
+```text
+Add a photo to my lentil soup recipe. Find an openly licensed one and tell me
+whose it is.
+```
+
 The second one needs web search turned on in Claude. Claude finds and converts the recipe; the server only saves what Claude sends.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
@@ -206,9 +215,11 @@ The second one needs web search turned on in Claude. Claude finds and converts t
 ## Security model
 
 - Only emails in `ALLOWED_EMAILS` can connect. Everyone else gets through Google and stops at the server.
-- No delete tool, so the worst a confused model can do is add or edit recipes.
+- Deleting takes the recipe's exact name as confirmation and only ever removes one recipe. The tool is marked destructive, so Claude asks you first. No bulk delete.
+- Photos from a link are fetched over https only, from public hosts only, with a 10 MB cap and no redirects to other hosts.
 - Stateless: no database. OAuth 2.1 with dynamic client registration and PKCE (S256), tokens are signed with `AUTH_SECRET`.
 - Rotating `AUTH_SECRET` invalidates every client ID and token and signs everyone out.
+- A sign-in lasts at most 90 days, however often Claude refreshes it; then Claude asks you to sign in again.
 - No secrets in logs.
 - Rate limit: 20 tool calls per 10 minutes per user.
 - The Cookidoo login uses the app-style flow (authorization code + PKCE against Vorwerk's CIAM, client `mobile-android`) with your email and password from the env vars. The token is cached in memory only.
@@ -219,9 +230,10 @@ The second one needs web search turned on in Claude. Claude finds and converts t
 ## Limitations
 
 - The Cookidoo login sits behind Cloudflare and needs a browser User-Agent. If Vorwerk changes that, login breaks first. This is the known weak spot.
-- Validation mirrors the Cookidoo editor: temperatures 37, 40-120 in 5° steps and 98, speeds soft and 0.5-10, and above speed 6 not allowed with heat.
-- German labels are the documented convention.
-- Not supported yet: modes (Teig kneten, Turbo, Anbraten, Dampfgaren, Pürieren, Erwärmen, Reis kochen), Varoma, recipe images, free ingredient-chip text and deleting recipes (see the roadmap).
+- Validation mirrors the Cookidoo editor: manual temperatures 37, 40-120 in 5° steps and 98, speeds soft and 0.5-10, nothing above speed 6 with heat, at most 99 minutes; each mode has the editor's own ranges and time limits.
+- Labels exist in German and English. Other `COOKIDOO_LOCALE` values fall back to German.
+- Not supported: Slow Cooking and other TM7 modes the created-recipe editor doesn't offer, and ingredient or step groups.
+- Photos are always cropped to a centred square.
 - Recipes can't be renamed through the server; do that on cookidoo.de.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
@@ -237,13 +249,14 @@ Plans and specs live in [`openspec/`](openspec/), including everything found out
 - [x] Warnings for mismatching labels and values
 - [x] Google sign-in with email allowlist
 - [x] Verify on a real TM7
-- [ ] Modes (Teig kneten, Turbo, Anbraten, Dampfgaren, Pürieren, Erwärmen, Reis kochen)
-- [ ] Varoma
-- [ ] Recipe image, cropped to a square
-- [ ] Image search with open licenses, credit added to the tips
-- [ ] Free ingredient-chip text
-- [ ] Delete a recipe, only with its exact name as confirmation
-- [ ] English labels
+- [x] Modes (Teig kneten, Turbo, Anbraten, Dampfgaren, Pürieren, Erwärmen, Reis kochen)
+- [x] Varoma
+- [x] Recipe image, cropped to a square
+- [x] Image search with open licenses, credit added to the tips
+- [x] Free ingredient-chip text
+- [x] Delete a recipe, only with its exact name as confirmation
+- [x] English labels
+- [x] TM6 and TM5 recipes
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -275,6 +288,7 @@ Project Link: [https://github.com/Nagell/cookidoo-mcp](https://github.com/Nagell
 
 - [miaucl/cookidoo-api](https://github.com/miaucl/cookidoo-api) (MIT) for the login flow and endpoints
 - [@recode-software/cookidoo-api](https://github.com/recode-software/cookidoo-api) (MIT) for the annotation formats
+- [Openverse](https://openverse.org/) for the openly licensed image search
 - [Best-README-Template](https://github.com/othneildrew/Best-README-Template)
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>

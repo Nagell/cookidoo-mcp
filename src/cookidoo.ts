@@ -20,9 +20,36 @@ export const FULL_VIEW_ACCEPT = "application/vnd.vorwerk.customer-recipe.full+js
 
 export type LoginStage = "discovery" | "login-page" | "credentials" | "token" | "refresh";
 
+// Letters, digits, - and _ only: real ids are 26 characters of [0-9A-Z].
+export const RECIPE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+// Every outside call gets a timeout, so a stalled answer cannot hold the shared
+// login/refresh lock (and the tools of a warm instance) for Node's default 5 minutes.
+const LOGIN_TIMEOUT_MS = 10_000;
+const API_TIMEOUT_MS = 20_000;
+const UPLOAD_TIMEOUT_MS = 30_000;
+
+async function timed(call: (signal: AbortSignal) => Promise<Response>, ms: number, stage: LoginStage | ImageStage | "api", what: string): Promise<Response> {
+  try {
+    return await call(AbortSignal.timeout(ms));
+  } catch (e) {
+    if (e instanceof Error && e.name === "TimeoutError") throw new CookidooError(stage, 0, `${what} did not answer within ${ms / 1000} s`);
+    throw e;
+  }
+}
+
+export type ImageStage = "image-signature" | "image-upload";
+
+// Image upload as the web editor does it (flow from miaucl/cookidoo-api, MIT:
+// upload_custom_recipe_image): Cookidoo signs the upload, Cloudinary stores it.
+const IMAGE_UPLOAD_URL = "https://api-eu.cloudinary.com/v1_1/vorwerk-users-gc/image/upload";
+const IMAGE_UPLOAD_API_KEY = "993585863591145";
+const IMAGE_UPLOAD_PRESET = "prod-customer-recipe-signed";
+const IMAGE_PATH = /^(?:prod|nonprod)\/img\/customer-recipe\/[A-Za-z0-9_-]+\.(?:bmp|jpe|jpeg|jpg|png)$/;
+
 export class CookidooError extends Error {
   constructor(
-    readonly stage: LoginStage | "api",
+    readonly stage: LoginStage | ImageStage | "api",
     readonly status: number,
     message: string,
     readonly body?: string,
@@ -99,7 +126,14 @@ export class CookidooClient {
   }
 
   recipeUrl(id: string): string {
-    return `${this.baseUrl}/created-recipes/${this.cfg.locale}/${id}`;
+    return `${this.baseUrl}/${this.recipePath(id)}`;
+  }
+
+  // Path of one recipe. Refuses ids that could leave created-recipes ("..", "/", "%", "?"):
+  // Cookidoo ids look like 01M8MB4S19KVM19CN44Y6EMQYH.
+  private recipePath(id: string): string {
+    if (!RECIPE_ID.test(id)) throw new CookidooError("api", 0, `Not a recipe id: ${JSON.stringify(id.slice(0, 40))}`);
+    return `created-recipes/${this.cfg.locale}/${encodeURIComponent(id)}`;
   }
 
   // POST a blank Created Recipe and return its id.
@@ -111,18 +145,63 @@ export class CookidooClient {
   }
 
   async patchRecipe(id: string, fields: PatchFields): Promise<void> {
-    await this.request("PATCH", `created-recipes/${this.cfg.locale}/${id}`, { body: toPatchBody(fields) });
+    await this.request("PATCH", this.recipePath(id), { body: toPatchBody(fields) });
+  }
+
+  // Upload a JPEG/PNG and return its Cookidoo image path (prod/img/customer-recipe/<id>.jpg).
+  // The upload alone does not attach it; PATCH the path as `image`.
+  async uploadImage(bytes: Uint8Array<ArrayBuffer>, contentType: string): Promise<string> {
+    const timestamp = Math.floor(Date.now() / 1000);
+    let signature: unknown;
+    try {
+      const { data } = await this.request("POST", `created-recipes/${this.cfg.locale}/image/signature`, { body: { timestamp, source: "uw" } });
+      signature = asRecord(data)?.signature;
+    } catch (e) {
+      if (e instanceof CookidooError) throw new CookidooError("image-signature", e.status, `Cookidoo did not sign the image upload: ${e.message}`, e.body);
+      throw e;
+    }
+    if (typeof signature !== "string") throw new CookidooError("image-signature", 200, "Cookidoo returned no image upload signature");
+
+    const form = new FormData();
+    form.set("api_key", IMAGE_UPLOAD_API_KEY);
+    form.set("timestamp", String(timestamp));
+    form.set("source", "uw");
+    form.set("upload_preset", IMAGE_UPLOAD_PRESET);
+    form.set("file", new Blob([bytes], { type: contentType }), "image");
+    form.set("signature", signature);
+    const res = await timed((signal) => fetch(IMAGE_UPLOAD_URL, { method: "POST", body: form, signal }), UPLOAD_TIMEOUT_MS, "image-upload", "The image upload");
+    const text = await res.text();
+    if (!res.ok) throw new CookidooError("image-upload", res.status, `The image upload was rejected (${res.status})`, snippet(text));
+    let uploaded: Record<string, unknown> | undefined;
+    try {
+      uploaded = asRecord(JSON.parse(text));
+    } catch {
+      // handled below
+    }
+    const path = `${String(uploaded?.public_id ?? "")}.${String(uploaded?.format ?? "")}`;
+    if (!IMAGE_PATH.test(path)) throw new CookidooError("image-upload", res.status, `The image upload returned an unexpected path: ${path}`);
+    return path;
+  }
+
+  // Deletes exactly one Created Recipe. The tool confirms the name first.
+  async deleteRecipe(id: string): Promise<void> {
+    await this.request("DELETE", this.recipePath(id));
   }
 
   async getRecipe(id: string): Promise<Recipe> {
-    const { data } = await this.request("GET", `created-recipes/${this.cfg.locale}/${id}`, { accept: FULL_VIEW_ACCEPT });
+    const { data } = await this.request("GET", this.recipePath(id), { accept: FULL_VIEW_ACCEPT });
+    const body = asRecord(data);
+    if (!body || !(asRecord(body.recipeContent) || "instructions" in body || "recipeInstructions" in body)) {
+      throw new CookidooError("api", 200, `The recipe ${id} came back without recipe content`);
+    }
     return normalizeRecipe(data, id);
   }
 
   async listRecipes(): Promise<{ items: RecipeSummary[]; limit?: number }> {
     const { data } = await this.request("GET", `created-recipes/${this.cfg.locale}`, { accept: FULL_VIEW_ACCEPT });
     const body = asRecord(data);
-    const items = Array.isArray(body?.items) ? body.items : [];
+    if (!Array.isArray(body?.items)) throw new CookidooError("api", 200, "The recipe list came back without an items list");
+    const items = body.items;
     const limit = asRecord(body?.meta)?.recipeLimit;
     return {
       items: items.map((raw) => {
@@ -135,8 +214,8 @@ export class CookidooClient {
   }
 
   // Authenticated JSON request against https://cookidoo.<country>/<path>.
-  // Deliberately limited to GET, POST and PATCH: the client cannot delete.
-  private async request(method: "GET" | "POST" | "PATCH", path: string, opts: { body?: unknown; accept?: string } = {}): Promise<{ status: number; data: unknown }> {
+  // DELETE is used only by deleteRecipe, which deletes one recipe by id.
+  private async request(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, opts: { body?: unknown; accept?: string } = {}): Promise<{ status: number; data: unknown }> {
     await this.ensureToken();
     let res = await this.send(method, path, opts);
     if (res.status === 401) {
@@ -154,11 +233,12 @@ export class CookidooClient {
         moderated,
       );
     }
-    let data: unknown = text;
+    // A 2xx that is not JSON (a login or challenge page, say) must not read as "nothing there".
+    let data: unknown;
     try {
       data = text ? JSON.parse(text) : undefined;
     } catch {
-      // keep raw text
+      throw new CookidooError("api", res.status, `${method} ${path} answered with something other than JSON`, snippet(text));
     }
     return { status: res.status, data };
   }
@@ -169,11 +249,10 @@ export class CookidooClient {
       Accept: opts.accept ?? "application/json",
     };
     if (opts.body !== undefined) headers["Content-Type"] = "application/json";
-    return fetch(`${this.baseUrl}/${path.replace(/^\//, "")}`, {
-      method,
-      headers,
-      body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
-    });
+    const url = `${this.baseUrl}/${path.replace(/^\//, "")}`;
+    const body = opts.body === undefined ? undefined : JSON.stringify(opts.body);
+    // No silent redirects: a redirect to a login page would otherwise come back as a 200 page.
+    return timed((signal) => fetch(url, { method, headers, body, redirect: "manual", signal }), API_TIMEOUT_MS, "api", `${method} ${path}`);
   }
 
   private async ensureToken(): Promise<void> {
@@ -204,7 +283,7 @@ export class CookidooClient {
 
   private async discovery(): Promise<OidcConfig> {
     if (this.oidc) return this.oidc;
-    const res = await fetch(OIDC_DISCOVERY_URL, { headers: { "User-Agent": LOGIN_USER_AGENT } });
+    const res = await timed((signal) => fetch(OIDC_DISCOVERY_URL, { headers: { "User-Agent": LOGIN_USER_AGENT }, signal }), LOGIN_TIMEOUT_MS, "discovery", "OIDC discovery");
     if (!res.ok) throw new CookidooError("discovery", res.status, "OIDC discovery failed", snippet(await res.text()));
     const json = (await res.json()) as Partial<OidcConfig>;
     if (!json.authorization_endpoint || !json.token_endpoint) {
@@ -238,10 +317,12 @@ export class CookidooClient {
     let url = authorize.toString();
     let page: Response | undefined;
     for (let i = 0; i < MAX_REDIRECTS; i++) {
-      const res = await fetch(url, {
-        redirect: "manual",
-        headers: { "User-Agent": LOGIN_USER_AGENT, Cookie: jar.header(url) },
-      });
+      const res = await timed(
+        (signal) => fetch(url, { redirect: "manual", headers: { "User-Agent": LOGIN_USER_AGENT, Cookie: jar.header(url) }, signal }),
+        LOGIN_TIMEOUT_MS,
+        "login-page",
+        "The CIAM login page",
+      );
       jar.store(url, res);
       const location = res.headers.get("location");
       if (res.status >= 300 && res.status < 400 && location) {
@@ -271,7 +352,7 @@ export class CookidooClient {
     for (let i = 0; i < MAX_REDIRECTS; i++) {
       const headers: Record<string, string> = { "User-Agent": LOGIN_USER_AGENT, Cookie: jar.header(url) };
       if (body) headers["Content-Type"] = "application/x-www-form-urlencoded";
-      const res = await fetch(url, { method, headers, body, redirect: "manual" });
+      const res = await timed((signal) => fetch(url, { method, headers, body, redirect: "manual", signal }), LOGIN_TIMEOUT_MS, "credentials", "The CIAM login");
       jar.store(url, res);
       lastStatus = res.status;
       const location = res.headers.get("location");
@@ -291,7 +372,8 @@ export class CookidooClient {
       throw new CookidooError("credentials", lastStatus, "Login rejected: no authorization code (check email and password, or the login was blocked)");
     }
 
-    const res = await fetch(oidc.token_endpoint, {
+    const res = await timed((signal) => fetch(oidc.token_endpoint, {
+      signal,
       method: "POST",
       headers: { "User-Agent": LOGIN_USER_AGENT, "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -301,14 +383,15 @@ export class CookidooClient {
         code_verifier: verifier,
         client_id: OAUTH_CLIENT_ID,
       }).toString(),
-    });
+    }), LOGIN_TIMEOUT_MS, "token", "The token exchange");
     if (!res.ok) throw new CookidooError("token", res.status, "Token exchange failed", snippet(await res.text()));
     this.applyTokens((await res.json()) as Record<string, unknown>, "token");
   }
 
   private async refresh(refreshToken: string): Promise<void> {
     const oidc = await this.discovery();
-    const res = await fetch(oidc.token_endpoint, {
+    const res = await timed((signal) => fetch(oidc.token_endpoint, {
+      signal,
       method: "POST",
       headers: { "User-Agent": LOGIN_USER_AGENT, "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -316,7 +399,7 @@ export class CookidooClient {
         refresh_token: refreshToken,
         client_id: OAUTH_CLIENT_ID,
       }).toString(),
-    });
+    }), LOGIN_TIMEOUT_MS, "refresh", "The token refresh");
     if (!res.ok) throw new CookidooError("refresh", res.status, "Token refresh failed");
     this.applyTokens((await res.json()) as Record<string, unknown>, "refresh");
   }
@@ -347,7 +430,10 @@ function assertCiamOrigin(url: string, stage: LoginStage): void {
 
 export interface RecipeAnnotation {
   type: string;
-  data: Record<string, unknown>;
+  // MODE annotations carry the mode name ("dough", "turbo", …).
+  name?: string;
+  // Absent for modes without values (rice_cooker).
+  data?: Record<string, unknown>;
   position: { offset: number; length: number };
 }
 
@@ -372,6 +458,8 @@ export interface Recipe {
   totalTime?: number;
   yield?: RecipeYield;
   hints?: string;
+  // Image URL or path as Cookidoo returns it.
+  image?: string;
   // false when the response carried step text only (flattened website shape)
   hasAnnotations: boolean;
 }
@@ -392,6 +480,8 @@ export interface PatchFields {
   totalTime?: number;
   yield?: RecipeYield;
   hints?: string;
+  // Cookidoo image path from uploadImage.
+  image?: string;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
@@ -415,6 +505,10 @@ export function toPatchBody(fields: PatchFields): Record<string, unknown> {
   for (const key of ["tools", "prepTime", "cookTime", "totalTime", "yield", "hints"] as const) {
     if (fields[key] !== undefined) body[key] = fields[key];
   }
+  if (fields.image !== undefined) {
+    body.image = fields.image;
+    body.isImageOwnedByUser = true;
+  }
   return body;
 }
 
@@ -425,7 +519,13 @@ function normalizeAnnotation(raw: unknown): RecipeAnnotation | undefined {
   const data = { ...(asRecord(a.data) ?? {}) };
   // The full view returns an ingredient chip's description as {text, annotations}.
   if (a.type === "INGREDIENT" && data.description !== undefined) data.description = textOf(data.description);
-  return { type: a.type, data, position: { offset: Number(pos.offset), length: Number(pos.length) } };
+  return {
+    type: a.type,
+    // MODE annotations need their name to be decoded back into a mode part.
+    ...(typeof a.name === "string" ? { name: a.name } : {}),
+    data,
+    position: { offset: Number(pos.offset), length: Number(pos.length) },
+  };
 }
 
 // Normalise the full-view/PATCH shape ({ingredients, instructions, tools}) and
@@ -456,6 +556,7 @@ export function normalizeRecipe(raw: unknown, id: string): Recipe {
     totalTime: numberOf(c.totalTime),
     yield: y && typeof y.value === "number" ? { value: y.value, unitText: String(y.unitText ?? "") } : undefined,
     hints,
+    ...(typeof c.image === "string" && c.image ? { image: c.image } : {}),
     hasAnnotations,
   };
 }

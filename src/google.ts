@@ -47,6 +47,7 @@ export function createGoogleAuth(config: AuthConfig): GoogleAuth {
     async exchange({ code, redirectUri, nonce }) {
       const res = await fetch(GOOGLE_TOKEN, {
         method: "POST",
+        signal: AbortSignal.timeout(10_000),
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({
           code,

@@ -28,12 +28,21 @@ export function fakeStore(opts: { failPatch?: Error } = {}) {
       if (fields.totalTime !== undefined) r.totalTime = fields.totalTime;
       if (fields.yield) r.yield = fields.yield;
       if (fields.hints !== undefined) r.hints = fields.hints;
+      if (fields.image !== undefined) r.image = `https://ugc.assets.tmecosys.com/image/upload/{transformation}/${fields.image}`;
     },
     async getRecipe(id) {
       calls.push({ op: "get", id });
       const r = recipes.get(id);
       if (!r) throw new Error("not found");
       return structuredClone(r);
+    },
+    async uploadImage(bytes) {
+      calls.push({ op: "upload", name: String(bytes.byteLength) });
+      return `prod/img/customer-recipe/fake${next++}.jpg`;
+    },
+    async deleteRecipe(id) {
+      calls.push({ op: "delete", id });
+      if (!recipes.delete(id)) throw new Error("not found");
     },
     async listRecipes() {
       calls.push({ op: "list" });

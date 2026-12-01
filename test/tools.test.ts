@@ -3,7 +3,8 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CookidooError } from "../src/cookidoo.js";
-import { createRateLimiter, RateLimitError, registerTools } from "../src/tools.js";
+import { ENGLISH } from "../src/labels.js";
+import { createRateLimiter, guide, RateLimitError, registerTools } from "../src/tools.js";
 import { fakeStore } from "./fake-store.js";
 
 async function connect(store = fakeStore().store, checkRate: () => void = () => {}) {
@@ -41,10 +42,11 @@ afterEach(() => {
 });
 
 describe("tool set", () => {
-  it("exposes exactly the four tools with TM7 guidance", async () => {
+  it("exposes the recipe tools with TM7 guidance", async () => {
     const client = await connect();
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(["create_recipe", "get_recipe", "list_recipes", "update_recipe"]);
+    expect(tools.map((t) => t.name).sort()).toEqual(["create_recipe", "delete_recipe", "find_image", "get_recipe", "list_recipes", "update_recipe"]);
+    expect(tools.find((t) => t.name === "delete_recipe")!.annotations).toMatchObject({ destructiveHint: true });
     const create = tools.find((t) => t.name === "create_recipe")!;
     for (const phrase of ["One setting per action", "match an ingredient line exactly", "reverse for stirring", "", "Do not retry", "list_recipes", "source and image credit", "für die Glasur"]) {
       expect(create.description).toContain(phrase);
@@ -84,7 +86,7 @@ describe("create_recipe", () => {
     const half = await call(client, "create_recipe", { ...recipe, prep_time_s: 600 });
     expect(half.body.error).toContain("sent together");
     const varoma = await call(client, "create_recipe", { ...recipe, steps: [{ parts: [{ setting: { time_s: 60, temp: "varoma", speed: "1", text: "1 Min./Varoma/Stufe 1" } }] }] });
-    expect(varoma.body.error).toContain("Varoma is not supported yet");
+    expect(varoma.body.error).toContain("not available on the TM7");
     expect(fake.calls).toEqual([]);
   });
 
@@ -152,7 +154,8 @@ describe("update_recipe", () => {
     const res = await call(client, "update_recipe", { id: "r1", ingredients: recipe.ingredients, steps: recipe.steps.slice(0, 1) });
     expect(res.isError).toBe(false);
     expect((res.body.steps as unknown[]).length).toBe(1);
-    expect(fake.calls.map((c) => c.op)).toEqual(["patch", "get"]);
+    // The stored devices are read first, to check the steps against them.
+    expect(fake.calls.map((c) => c.op)).toEqual(["get", "patch", "get"]);
   });
 
   it("refuses steps without ingredients and ingredients without steps", async () => {
@@ -165,9 +168,10 @@ describe("update_recipe", () => {
   it("patches metadata alone", async () => {
     const { fake, client } = await withRecipe();
     await call(client, "update_recipe", { id: "r1", hints: ["Quelle: x"], yield: { value: 6 } });
-    expect(fake.calls[0]?.fields).toEqual({ hints: "Quelle: x", yield: { value: 6, unitText: "portion" } });
+    expect(fake.calls.filter((c) => c.op === "patch")[0]?.fields).toEqual({ hints: "Quelle: x", yield: { value: 6, unitText: "portion" } });
     await call(client, "update_recipe", { id: "r1", tools: ["TM7"] });
-    expect(fake.calls[2]?.fields).toEqual({ tools: ["TM7"] });
+    // A device change reads the stored steps first to check them against the new devices.
+    expect(fake.calls.filter((c) => c.op === "patch").at(-1)?.fields).toEqual({ tools: ["TM7"] });
   });
 
   it("rejects a rename and an empty update", async () => {
@@ -218,5 +222,145 @@ describe("rate limit", () => {
     expect(res.isError).toBe(true);
     expect(res.body.error).toContain("Try again in 42 seconds");
     expect(fake.calls).toEqual([]);
+  });
+});
+
+describe("delete_recipe", () => {
+  it("deletes only when confirm_name matches the exact name", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    await call(client, "create_recipe", recipe);
+    const wrong = await call(client, "delete_recipe", { id: "r1", confirm_name: "zwiebelsuppe" });
+    expect(wrong.isError).toBe(true);
+    expect(wrong.body).toMatchObject({ name: "Zwiebelsuppe" });
+    expect(fake.calls.some((c) => c.op === "delete")).toBe(false);
+    expect(fake.recipes.has("r1")).toBe(true);
+
+    const right = await call(client, "delete_recipe", { id: "r1", confirm_name: "Zwiebelsuppe" });
+    expect(right.isError).toBe(false);
+    expect(right.body).toEqual({ deleted: "r1", name: "Zwiebelsuppe" });
+    expect(fake.recipes.has("r1")).toBe(false);
+  });
+
+  it("counts against the rate limit", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store, () => {
+      throw new RateLimitError(60);
+    });
+    const res = await call(client, "delete_recipe", { id: "r1", confirm_name: "x" });
+    expect(res.body.error).toContain("Too many tool calls");
+    expect(fake.calls).toEqual([]);
+  });
+});
+
+describe("tool guide language", () => {
+  it("shows the label convention of the configured language", async () => {
+    const server = new McpServer({ name: "test", version: "0" });
+    registerTools(server, { store: fakeStore().store, checkRate: () => {}, labels: ENGLISH });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "c", version: "0" });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const create = (await client.listTools()).tools.find((t) => t.name === "create_recipe")!;
+    expect(create.description).toContain('"3 sec/speed 5"');
+    expect(create.description).not.toContain("Stufe");
+    expect(guide({ ...ENGLISH, lang: "de" })).toContain('"3 Sek./Stufe 5"');
+  });
+});
+
+describe("recipe ids", () => {
+  it("refuses ids that could reach another Cookidoo path, before any call", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    for (const id of ["../../organize/de-DE/api/custom-list/abc", "..", "r1?x=1", "%2e%2e", "a/b"]) {
+      expect((await call(client, "get_recipe", { id })).isError).toBe(true);
+      expect((await call(client, "delete_recipe", { id, confirm_name: "x" })).isError).toBe(true);
+      expect((await call(client, "update_recipe", { id, hints: ["x"] })).isError).toBe(true);
+    }
+    expect(fake.calls).toEqual([]);
+  });
+});
+
+describe("update_recipe with new devices only", () => {
+  const steaming = { ...recipe, steps: [{ parts: [{ text: "Garen " }, { mode: { name: "steaming", time_s: 600, speed: "1" } }] }] };
+  const varoma = { ...recipe, tools: ["TM6"], steps: [{ parts: [{ text: "Garen " }, { setting: { time_s: 600, temp: "varoma", speed: "1", text: "10 Min./Varoma/Stufe 1" } }] }] };
+
+  it("refuses devices the stored steps do not fit, before writing", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    await call(client, "create_recipe", steaming);
+    const before = fake.calls.filter((c) => c.op === "patch").length;
+    const res = await call(client, "update_recipe", { id: "r1", tools: ["TM6"] });
+    expect(res.isError).toBe(true);
+    expect(res.body.error).toMatch(/stored steps do not fit TM6.*steaming mode exists only on the TM7/);
+    expect(fake.calls.filter((c) => c.op === "patch").length).toBe(before);
+
+    await call(client, "create_recipe", varoma);
+    const back = await call(client, "update_recipe", { id: "r2", tools: ["TM7"] });
+    expect(back.body.error).toMatch(/manual Varoma is not available on the TM7/);
+  });
+
+  it("allows devices the stored steps fit, and recipes without steps", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    await call(client, "create_recipe", recipe);
+    expect((await call(client, "update_recipe", { id: "r1", tools: ["TM6", "TM5"] })).isError).toBe(false);
+    const id = await fake.store.createRecipe("empty");
+    expect((await call(client, "update_recipe", { id, tools: ["TM5"] })).isError).toBe(false);
+  });
+});
+
+describe("image credit lines", () => {
+  it("keeps the stored credit on a hints-only update, and replaces it when the image changes", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    await call(client, "create_recipe", recipe);
+    fake.recipes.get("r1")!.hints = 'Quelle: Oma\nBild: "Soup" von Bo, CC BY 4.0';
+
+    await call(client, "update_recipe", { id: "r1", hints: ["Quelle: Chefkoch"] });
+    expect(fake.recipes.get("r1")!.hints).toBe('Quelle: Chefkoch\nBild: "Soup" von Bo, CC BY 4.0');
+
+    // A Cookidoo image path needs no credit: the old credit goes, the other tips stay.
+    await call(client, "update_recipe", { id: "r1", image: "prod/img/customer-recipe/new.jpg" });
+    expect(fake.recipes.get("r1")!.hints).toBe("Quelle: Chefkoch");
+  });
+});
+
+describe("delete_recipe when Cookidoo refuses", () => {
+  it("reports the error with the id and keeps the recipe", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    await call(client, "create_recipe", recipe);
+    fake.store.deleteRecipe = async () => {
+      throw new CookidooError("api", 403, "DELETE created-recipes/de-DE/r1 failed (403)");
+    };
+    const res = await call(client, "delete_recipe", { id: "r1", confirm_name: "Zwiebelsuppe" });
+    expect(res.isError).toBe(true);
+    expect(res.body).toMatchObject({ id: "r1", error: expect.stringContaining("(403)") });
+    expect(fake.recipes.has("r1")).toBe(true);
+  });
+});
+
+describe("update_recipe with steps", () => {
+  const browning = { parts: [{ text: "Anbraten " }, { mode: { name: "browning", time_s: 300, temp: 160, power: "gentle" } }] };
+
+  it("checks new steps against the stored devices when tools are not sent", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    await call(client, "create_recipe", { ...recipe, tools: ["TM6"] });
+    const patches = fake.calls.filter((c) => c.op === "patch").length;
+    const res = await call(client, "update_recipe", { id: "r1", ingredients: recipe.ingredients, steps: [browning] });
+    expect(res.body.error).toMatch(/browning mode exists only on the TM7/);
+    expect(fake.calls.filter((c) => c.op === "patch").length).toBe(patches);
+  });
+
+  it("writes the new ingredient list with the new steps", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    await call(client, "create_recipe", recipe);
+    const ingredients = ["1 Zwiebel", "300 g Wasser"];
+    const steps = [{ parts: [{ ingredient: "1 Zwiebel" }, { text: " schälen." }] }];
+    expect((await call(client, "update_recipe", { id: "r1", ingredients, steps })).isError).toBe(false);
+    expect(fake.calls.filter((c) => c.op === "patch").at(-1)?.fields).toMatchObject({ ingredients });
+    expect(fake.recipes.get("r1")!.ingredients).toEqual(ingredients);
   });
 });

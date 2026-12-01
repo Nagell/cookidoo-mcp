@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { toPatchBody, type RecipeAnnotation } from "../src/cookidoo.js";
-import { buildSteps, ValidationError, type StepInput, type StepPart } from "../src/recipe-builder.js";
+import { buildSteps, ValidationError, type StepInput } from "../src/recipe-builder.js";
+import { stepToParts } from "../src/tools.js";
 
 interface FixtureStep {
   type: string;
@@ -9,38 +10,11 @@ interface FixtureStep {
   annotations: RecipeAnnotation[];
 }
 
-const fixture = JSON.parse(readFileSync(new URL("../openspec/changes/add-cookidoo-mcp-server/fixtures/fava-patch-body.json", import.meta.url), "utf8")) as {
+const fixture = JSON.parse(readFileSync(new URL("./fixtures/fava-patch-body.json", import.meta.url), "utf8")) as {
   ingredients: Array<{ type: string; text: string }>;
   instructions: FixtureStep[];
 };
 const ingredients = fixture.ingredients.map((i) => i.text);
-
-// Turn a fixture step back into the parts Claude would send.
-function toParts(step: FixtureStep): StepPart[] {
-  const parts: StepPart[] = [];
-  let cursor = 0;
-  for (const a of [...step.annotations].sort((x, y) => x.position.offset - y.position.offset)) {
-    if (a.position.offset > cursor) parts.push({ text: step.text.slice(cursor, a.position.offset) });
-    const covered = step.text.slice(a.position.offset, a.position.offset + a.position.length);
-    if (a.type === "INGREDIENT") {
-      parts.push({ ingredient: String(a.data.description) });
-    } else {
-      const temperature = a.data.temperature as { value: string } | undefined;
-      parts.push({
-        setting: {
-          time_s: Number(a.data.time),
-          speed: String(a.data.speed),
-          ...(temperature ? { temp: Number(temperature.value) } : {}),
-          ...(a.data.direction === "CCW" ? { reverse: true } : {}),
-          text: covered,
-        },
-      });
-    }
-    cursor = a.position.offset + a.position.length;
-  }
-  if (cursor < step.text.length) parts.push({ text: step.text.slice(cursor) });
-  return parts;
-}
 
 const setting = (s: Partial<{ time_s: number; temp: number | string; speed: string; reverse: boolean; text: string }>): StepInput => ({
   parts: [{ text: "Alles " }, { setting: { time_s: 3, speed: "5", text: "3 Sek./Stufe 5", ...s } }, { text: " mixen." }],
@@ -53,7 +27,7 @@ const expectInvalid = (fn: () => unknown, message: RegExp) => {
 
 describe("golden test", () => {
   it("rebuilds the 8 Fava steps exactly; only step 7 (two actions) warns", () => {
-    const steps = fixture.instructions.map((s) => ({ parts: toParts(s) }));
+    const steps = fixture.instructions.map((s) => ({ parts: stepToParts(s).parts }));
     expect(steps).toHaveLength(8);
     const result = buildSteps(steps, ingredients);
     expect(result.warnings).toEqual([expect.stringMatching(/^Step 7 has 2 cooking actions/)]);
@@ -95,8 +69,8 @@ describe("validation", () => {
     for (const speed of ["soft", "0.5", "6", "10"]) expect(() => buildSteps([setting({ speed })], ingredients)).not.toThrow();
   });
 
-  it("rejects 140–160 °C in a manual setting (Anbraten mode only)", () => {
-    expectInvalid(() => buildSteps([setting({ temp: 140 })], ingredients), /Anbraten/);
+  it("rejects 140–160 °C in a manual setting (browning mode only)", () => {
+    expectInvalid(() => buildSteps([setting({ temp: 140 })], ingredients), /browning mode/);
     expectInvalid(() => buildSteps([setting({ temp: 160 })], ingredients), /not allowed/);
   });
 
@@ -107,8 +81,8 @@ describe("validation", () => {
     expect(() => buildSteps([setting({ temp: 120, speed: "6", text: "3 Sek./120°C/Stufe 6" })], ingredients)).not.toThrow();
   });
 
-  it("rejects Varoma until the steaming mode exists", () => {
-    expectInvalid(() => buildSteps([setting({ temp: "varoma" })], ingredients), /Varoma is not supported yet/);
+  it("rejects manual Varoma on the TM7 (default device)", () => {
+    expectInvalid(() => buildSteps([setting({ temp: "varoma" })], ingredients), /not available on the TM7/);
   });
 
   it("rejects empty recipes and empty steps", () => {
