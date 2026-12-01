@@ -51,7 +51,7 @@ function range(from: number, to: number, step: number): number[] {
 }
 
 // Returns the speed as Cookidoo stores it ("soft", "0.5", "5", …) or undefined if not allowed.
-export function normalizeSpeed(speed: string): string | undefined {
+function normalizeSpeed(speed: string): string | undefined {
   if (speed.trim().toLowerCase() === "soft") return "soft";
   const n = Number(speed.trim().replace(",", "."));
   if (!Number.isFinite(n) || n < 0.5 || n > 10 || !Number.isInteger(n * 2)) return undefined;
@@ -106,8 +106,8 @@ function settingData(s: SettingInput, where: string, tools: readonly string[]): 
   return data;
 }
 
-export const REVERSE_SYMBOL = "";
-export const SOFT_SYMBOL = "";
+const REVERSE_SYMBOL = "";
+const SOFT_SYMBOL = "";
 
 // German and English words for reverse and soft stirring in a label.
 const REVERSE_WORD = /linkslauf|reverse/i;
@@ -116,7 +116,7 @@ const SOFT_WORD = /\b(?:soft|sanft\S*|gentle(?:\s+stir\S*)?)/i;
 // Fill in the Thermomix symbols as official recipes write them, e.g.
 // "20 Min./120°C//Stufe " (r784904). Claude may write readable
 // text ("Linkslauf", "Stufe soft") or leave the symbol out.
-export function normalizeLabel(text: string, opts: { reverse?: boolean; soft?: boolean; speedWord?: string }): string {
+function normalizeLabel(text: string, opts: { reverse?: boolean; soft?: boolean; speedWord?: string }): string {
   const speedWord = opts.speedWord ?? GERMAN.speed;
   let out = text;
   if (opts.reverse && !out.includes(REVERSE_SYMBOL)) {

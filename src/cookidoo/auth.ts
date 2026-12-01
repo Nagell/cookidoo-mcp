@@ -55,7 +55,7 @@ function base64url(buf: Buffer): string {
 }
 
 // The CIAM login form carries a requestId the credentials POST must send back.
-export function extractRequestId(html: string): string | undefined {
+function extractRequestId(html: string): string | undefined {
   const match =
     /<input[^>]*name=["']requestId["'][^>]*value=["']([^"']+)["']/i.exec(html) ??
     /<input[^>]*value=["']([0-9a-f-]{36})["'][^>]*name=["']requestId["']/i.exec(html);

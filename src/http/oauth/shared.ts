@@ -9,15 +9,15 @@ import type { GoogleAuth } from "../../auth/google.js";
 
 export const CODE_TTL = 60;
 export const PENDING_TTL = 600;
-export const ACCESS_TTL = 3600;
-export const REFRESH_TTL = 30 * 24 * 3600;
+const ACCESS_TTL = 3600;
+const REFRESH_TTL = 30 * 24 * 3600;
 // Unix time in seconds, as JWT claims use it.
 export const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 // Absolute end of a sign-in: refreshing never extends a session past this.
 export const SESSION_MAX = 90 * 24 * 3600;
 export const NONCE_COOKIE = "oauth_nonce";
-export const CLAUDE_CALLBACKS = new Set([
+const CLAUDE_CALLBACKS = new Set([
   "https://claude.ai/api/mcp/auth_callback",
   "https://claude.com/api/mcp/auth_callback",
 ]);
@@ -32,7 +32,7 @@ export interface AuthVariables {
 }
 
 // The URL, or undefined when the text is not one.
-export function parseUrl(value: string): URL | undefined {
+function parseUrl(value: string): URL | undefined {
   try {
     return new URL(value);
   } catch {
@@ -41,7 +41,7 @@ export function parseUrl(value: string): URL | undefined {
 }
 
 // http://localhost or 127.0.0.1/[::1], which native clients may register with any port.
-export function isLoopback(url: URL): boolean {
+function isLoopback(url: URL): boolean {
   return (
     url.protocol === "http:" &&
     ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)

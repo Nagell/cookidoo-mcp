@@ -124,7 +124,7 @@ async function readCapped(res: Response): Promise<Uint8Array<ArrayBuffer>> {
 }
 
 // Bytes from base64 data (with or without a data: prefix), at most 10 MB.
-export function decodeBase64Image(input: string): Uint8Array<ArrayBuffer> {
+function decodeBase64Image(input: string): Uint8Array<ArrayBuffer> {
   const raw = input.replace(/^data:image\/[a-z+]+;base64,/i, "").replace(/\s+/g, "");
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(raw)) throw new ValidationError("Image must be an https URL, base64 data or a find_image result");
   const bytes = new Uint8Array(Buffer.from(raw, "base64"));
