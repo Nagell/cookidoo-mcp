@@ -9,7 +9,8 @@ A new file has to be `git add`ed before it is packed.
   pnpm skill:pack --index    tracked files as they are staged (the pre-commit hook uses this,
                              so a partly staged file never packs unstaged edits)
 
-Packing fails when a Markdown link in the skill points to a file that is not in the package.
+Packing fails when an inline Markdown link in the skill, [text](path) or ![alt](path), points to a
+file that is not in the package. Reference-style links and HTML tags are not checked.
 Fixed timestamps and sorted entries: the same files give the same bytes, so CI can check
 that the committed .skill is current.
 """
@@ -79,6 +80,7 @@ def pack(name: str, index: bool) -> Path:
             info = zipfile.ZipInfo(path, date_time=(1980, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = mode << 16
+            info.create_system = 3  # Unix, so the bytes do not depend on the OS that packs them
             z.writestr(info, data)
     return target
 
