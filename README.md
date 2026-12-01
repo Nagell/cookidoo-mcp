@@ -70,7 +70,7 @@ https://cookidoo-kerngesund-mcp.vercel.app/mcp
 <sub>The instance I host for family and friends: only Google accounts I added can sign in. Running your own fork? Use your own address.</sub>
 
 1. **Download** the skill with the button above.
-2. **Add the skill** in Claude: Customize → Skills → **+** → Create skill → Upload a skill, then pick the file.
+2. **Add the skill** in Claude: Plugins → Skills → **Add** → Upload plugin, then pick the file.
 3. **Add the connector** in Claude: Settings → Connectors → Add custom connector, paste the address, keep the defaults and sign in with Google.
 4. **Cook:** open a new chat and ask, e.g. "Create this recipe in Cookidoo: &lt;link&gt;".
 
