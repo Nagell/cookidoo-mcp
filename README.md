@@ -27,7 +27,7 @@
 <details>
   <summary>Table of Contents</summary>
   <ol>
-    <li><a href="#the-claude-skill">The Claude skill</a></li>
+    <li><a href="#quick-start">Quick start</a></li>
     <li>
       <a href="#about-the-project">About The Project</a>
       <ul>
@@ -54,27 +54,27 @@
   </ol>
 </details>
 
+<!-- QUICK START -->
+## Quick start
+
 <p align="center">
 <a href="https://github.com/Nagell/cookidoo-mcp/raw/main/skills/cookidoo.skill"><img src="https://img.shields.io/badge/Download-Claude%20skill-D97757?style=for-the-badge" alt="Download the Claude skill"></a>
 </p>
 
-<p align="center">
-Server address for the connector:<br>
-<code>https://cookidoo-kerngesund-mcp.vercel.app/mcp</code><br>
+Server address:
+
+```text
+https://cookidoo-kerngesund-mcp.vercel.app/mcp
+```
+
 <sub>The instance I host for family and friends: only Google accounts I added can sign in. Running your own fork? Use your own address.</sub>
-</p>
 
-<!-- SKILL -->
-## The Claude skill
+1. **Download** the skill with the button above.
+2. **Add the skill** in Claude: Customize → Skills → **+** → Create skill → Upload a skill, then pick the file.
+3. **Add the connector** in Claude: Settings → Connectors → Add custom connector, paste the address, keep the defaults and sign in with Google.
+4. **Cook:** open a new chat and ask, e.g. "Create this recipe in Cookidoo: &lt;link&gt;".
 
-The skill tells Claude how to turn any recipe (an idea, a link, grandma's card) into a Thermomix recipe the TM7 shows well: one thing per screen, every ingredient as a chip, source and photo credit in the tips. It uses the Cookidoo connector from this repo and falls back to Claude in Chrome when the connector is missing.
-
-1. Download [`cookidoo.skill`](https://github.com/Nagell/cookidoo-mcp/raw/main/skills/cookidoo.skill) (the button above). It is a ZIP of [`skills/cookidoo/`](skills/cookidoo/SKILL.md); if the file picker only takes `.zip`, rename it.
-2. In Claude: **Customize → Skills → + → Create skill → Upload a skill**, and pick the file. Custom skills need a paid plan with code execution turned on ([help article](https://support.claude.com/en/articles/12512180-use-skills-in-claude)).
-3. Add the connector with the address above: **Settings → Connectors → Add custom connector**, paste the address, keep the defaults, sign in with Google ([details](#adding-the-connector-in-claude)). Hosting your own? Start at [Getting Started](#getting-started).
-4. Open a new chat and ask, e.g. "Create this recipe in Cookidoo: <link>".
-
-After editing `skills/cookidoo/SKILL.md`, rebuild the download with `pnpm skill:pack` and commit both.
+<sub>[What the skill does](skills/cookidoo/SKILL.md) · [Upload not working?](https://support.claude.com/en/articles/12512180-use-skills-in-claude) · [Connector details](#adding-the-connector-in-claude) · [Host your own](#getting-started)</sub>
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -124,7 +124,7 @@ Yield units: bottle, cup, glass, gram, jar, litre, ounce, portion, piece, slice.
 - [![Vitest][Vitest]][Vitest-url]
 - [![Vercel][Vercel]][Vercel-url]
 
-Plus [jose](https://github.com/panva/jose) for the tokens. Source lives in `src/`, one folder per layer: `http/` (Hono app and OAuth routes), `mcp/` (server and one file per tool), `services/` (recipe and image work), `domain/` (modes, device rules and the step builder), `cookidoo/` (login and API client), `auth/` (tokens and Google sign-in), `config/`, `constants/` and `i18n/` (one file per label language). The Vercel entry point is `api/index.ts`. Tests sit next to the code they test, shared helpers in `test/support/`. The Claude skill lives in `skills/`. Only `public/` is served statically.
+Plus [jose](https://github.com/panva/jose) for the tokens. Source lives in `src/`, one folder per layer: `http/` (Hono app and OAuth routes), `mcp/` (server and one file per tool), `services/` (recipe and image work), `domain/` (modes, device rules and the step builder), `cookidoo/` (login and API client), `auth/` (tokens and Google sign-in), `config/`, `constants/` and `i18n/` (one file per label language). The Vercel entry point is `api/index.ts`. Tests sit next to the code they test, shared helpers in `test/support/`. The Claude skill lives in `skills/cookidoo/`; after editing it, rebuild the download with `pnpm skill:pack` and commit both (custom skills need a paid Claude plan with code execution on, and the `.skill` file is a ZIP, so rename it if a file picker wants `.zip`). Only `public/` is served statically.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
