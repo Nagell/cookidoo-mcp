@@ -15,8 +15,8 @@ import {
   OAUTH_SCOPE,
   OIDC_DISCOVERY_URL,
 } from "../constants/cookidoo.js";
-import { CookidooError, timed, type LoginStage } from "./errors.js";
-import { snippet } from "./normalize.js";
+import { CookidooError, fetchText, parseJson, type LoginStage } from "./errors.js";
+import { asRecord, snippet } from "./normalize.js";
 
 interface Tokens {
   accessToken: string;
@@ -90,7 +90,10 @@ export class CiamSession {
       try {
         await this.refresh(this.tokens.refreshToken);
         return;
-      } catch {
+      } catch (e) {
+        // A refused refresh token means signing in again. A timeout or a Cookidoo outage (5xx)
+        // does not: keep the tokens and fail this call, so the password is not sent for nothing.
+        if (!(e instanceof CookidooError) || e.status === 0 || e.status >= 500) throw e;
         this.tokens = undefined;
       }
     }
@@ -99,9 +102,10 @@ export class CiamSession {
 
   private async discovery(): Promise<OidcConfig> {
     if (this.oidc) return this.oidc;
-    const res = await timed((signal) => fetch(OIDC_DISCOVERY_URL, { headers: { "User-Agent": LOGIN_USER_AGENT }, signal }), LOGIN_TIMEOUT_MS, "discovery", "OIDC discovery");
-    if (!res.ok) throw new CookidooError("discovery", res.status, "OIDC discovery failed", snippet(await res.text()));
-    const json = (await res.json()) as Partial<OidcConfig>;
+    // redirect: "manual" here and on the token calls: a redirect is a failure, never followed.
+    const { res, text } = await fetchText(OIDC_DISCOVERY_URL, { headers: { "User-Agent": LOGIN_USER_AGENT }, redirect: "manual" }, LOGIN_TIMEOUT_MS, "discovery", "OIDC discovery");
+    if (!res.ok) throw new CookidooError("discovery", res.status, "OIDC discovery failed", snippet(text));
+    const json = (asRecord(parseJson(text, res.status, "discovery", "OIDC discovery")) ?? {}) as Partial<OidcConfig>;
     if (!json.authorization_endpoint || !json.token_endpoint) {
       throw new CookidooError("discovery", res.status, "OIDC discovery document is missing endpoints");
     }
@@ -113,7 +117,8 @@ export class CiamSession {
     const oidc = await this.discovery();
     // fetch keeps no cookies across redirects, so the login follows each hop by hand
     // (redirect: "manual") and carries the CIAM session cookies per host in this jar.
-    // Every hop is pinned to the expected hosts (assertLoginPageOrigin, assertCiamOrigin).
+    // Every hop of the login page and credentials chain is pinned to the expected hosts
+    // (assertLoginPageOrigin, assertCiamOrigin).
     const jar = new CookieJar();
     const verifier = base64url(randomBytes(48));
     const challenge = base64url(createHash("sha256").update(verifier).digest());
@@ -134,14 +139,10 @@ export class CiamSession {
 
     // Reach the CIAM login form, following redirects and keeping cookies.
     let url = authorize.toString();
-    let page: Response | undefined;
+    let page: { res: Response; text: string } | undefined;
     for (let i = 0; i < MAX_REDIRECTS; i++) {
-      const res = await timed(
-        (signal) => fetch(url, { redirect: "manual", headers: { "User-Agent": LOGIN_USER_AGENT, Cookie: jar.header(url) }, signal }),
-        LOGIN_TIMEOUT_MS,
-        "login-page",
-        "The CIAM login page",
-      );
+      const answer = await fetchText(url, { redirect: "manual", headers: { "User-Agent": LOGIN_USER_AGENT, Cookie: jar.header(url) } }, LOGIN_TIMEOUT_MS, "login-page", "The CIAM login page");
+      const { res } = answer;
       jar.store(url, res);
       const location = res.headers.get("location");
       if (res.status >= 300 && res.status < 400 && location) {
@@ -149,13 +150,13 @@ export class CiamSession {
         assertLoginPageOrigin(url);
         continue;
       }
-      page = res;
+      page = answer;
       break;
     }
-    if (!page || page.status !== 200) {
-      throw new CookidooError("login-page", page?.status ?? 0, "Could not reach the CIAM login page", page ? snippet(await page.text()) : undefined);
+    if (!page || page.res.status !== 200) {
+      throw new CookidooError("login-page", page?.res.status ?? 0, "Could not reach the CIAM login page", page ? snippet(page.text) : undefined);
     }
-    const requestId = extractRequestId(await page.text());
+    const requestId = extractRequestId(page.text);
     if (!requestId) throw new CookidooError("login-page", 200, "Could not find requestId on the login page");
 
     // Submit credentials and follow the redirect chain until the app redirect URI.
@@ -171,7 +172,7 @@ export class CiamSession {
     for (let i = 0; i < MAX_REDIRECTS; i++) {
       const headers: Record<string, string> = { "User-Agent": LOGIN_USER_AGENT, Cookie: jar.header(url) };
       if (body) headers["Content-Type"] = "application/x-www-form-urlencoded";
-      const res = await timed((signal) => fetch(url, { method, headers, body, redirect: "manual", signal }), LOGIN_TIMEOUT_MS, "credentials", "The CIAM login");
+      const { res } = await fetchText(url, { method, headers, body, redirect: "manual" }, LOGIN_TIMEOUT_MS, "credentials", "The CIAM login");
       jar.store(url, res);
       lastStatus = res.status;
       const location = res.headers.get("location");
@@ -191,9 +192,9 @@ export class CiamSession {
       throw new CookidooError("credentials", lastStatus, "Login rejected: no authorization code (check email and password, or the login was blocked)");
     }
 
-    const res = await timed((signal) => fetch(oidc.token_endpoint, {
-      signal,
+    const { res, text } = await fetchText(oidc.token_endpoint, {
       method: "POST",
+      redirect: "manual",
       headers: { "User-Agent": LOGIN_USER_AGENT, "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         grant_type: "authorization_code",
@@ -202,28 +203,29 @@ export class CiamSession {
         code_verifier: verifier,
         client_id: OAUTH_CLIENT_ID,
       }).toString(),
-    }), LOGIN_TIMEOUT_MS, "token", "The token exchange");
-    if (!res.ok) throw new CookidooError("token", res.status, "Token exchange failed", snippet(await res.text()));
-    this.applyTokens((await res.json()) as Record<string, unknown>, "token");
+    }, LOGIN_TIMEOUT_MS, "token", "The token exchange");
+    if (!res.ok) throw new CookidooError("token", res.status, "Token exchange failed", snippet(text));
+    this.applyTokens(parseJson(text, res.status, "token", "The token exchange"), "token");
   }
 
   private async refresh(refreshToken: string): Promise<void> {
     const oidc = await this.discovery();
-    const res = await timed((signal) => fetch(oidc.token_endpoint, {
-      signal,
+    const { res, text } = await fetchText(oidc.token_endpoint, {
       method: "POST",
+      redirect: "manual",
       headers: { "User-Agent": LOGIN_USER_AGENT, "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         grant_type: "refresh_token",
         refresh_token: refreshToken,
         client_id: OAUTH_CLIENT_ID,
       }).toString(),
-    }), LOGIN_TIMEOUT_MS, "refresh", "The token refresh");
+    }, LOGIN_TIMEOUT_MS, "refresh", "The token refresh");
     if (!res.ok) throw new CookidooError("refresh", res.status, "Token refresh failed");
-    this.applyTokens((await res.json()) as Record<string, unknown>, "refresh");
+    this.applyTokens(parseJson(text, res.status, "refresh", "The token refresh"), "refresh");
   }
 
-  private applyTokens(payload: Record<string, unknown>, stage: LoginStage): void {
+  private applyTokens(body: unknown, stage: LoginStage): void {
+    const payload = asRecord(body) ?? {};
     const accessToken = payload.access_token;
     if (typeof accessToken !== "string") throw new CookidooError(stage, 200, "Unexpected token response");
     // A refresh response may omit the refresh token: keep the previous one.

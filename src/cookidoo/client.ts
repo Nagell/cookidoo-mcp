@@ -12,7 +12,7 @@ import {
   UPLOAD_TIMEOUT_MS,
 } from "../constants/cookidoo.js";
 import { CiamSession } from "./auth.js";
-import { CookidooError, timed } from "./errors.js";
+import { CookidooError, fetchText, parseJson } from "./errors.js";
 import { asRecord, normalizeRecipe, snippet, toPatchBody } from "./normalize.js";
 import type { PatchFields, Recipe, RecipeSummary } from "./types.js";
 
@@ -60,7 +60,8 @@ export class CookidooClient {
       const { data } = await this.request("POST", `created-recipes/${this.cfg.locale}/image/signature`, { body: { timestamp, source: "uw" } });
       signature = asRecord(data)?.signature;
     } catch (e) {
-      if (e instanceof CookidooError) throw new CookidooError("image-signature", e.status, `Cookidoo did not sign the image upload: ${e.message}`, e.body);
+      // Only an API answer is a signing failure; a login failure keeps its own stage.
+      if (e instanceof CookidooError && e.stage === "api") throw new CookidooError("image-signature", e.status, `Cookidoo did not sign the image upload: ${e.message}`, e.body);
       throw e;
     }
     if (typeof signature !== "string") throw new CookidooError("image-signature", 200, "Cookidoo returned no image upload signature");
@@ -72,8 +73,7 @@ export class CookidooClient {
     form.set("upload_preset", IMAGE_UPLOAD_PRESET);
     form.set("file", new Blob([bytes], { type: contentType }), "image");
     form.set("signature", signature);
-    const res = await timed((signal) => fetch(IMAGE_UPLOAD_URL, { method: "POST", body: form, signal }), UPLOAD_TIMEOUT_MS, "image-upload", "The image upload");
-    const text = await res.text();
+    const { res, text } = await fetchText(IMAGE_UPLOAD_URL, { method: "POST", body: form }, UPLOAD_TIMEOUT_MS, "image-upload", "The image upload");
     if (!res.ok) throw new CookidooError("image-upload", res.status, `The image upload was rejected (${res.status})`, snippet(text));
     let uploaded: Record<string, unknown> | undefined;
     try {
@@ -110,7 +110,8 @@ export class CookidooClient {
       items: items.map((raw) => {
         const r = asRecord(raw) ?? {};
         const id = String(r.recipeId ?? "");
-        return { id, name: String(asRecord(r.recipeContent)?.name ?? ""), modifiedAt: typeof r.modifiedAt === "string" ? r.modifiedAt : undefined, url: this.recipeUrl(id) };
+        // An id that is not a recipe id gets no link instead of failing the whole list.
+        return { id, name: String(asRecord(r.recipeContent)?.name ?? ""), modifiedAt: typeof r.modifiedAt === "string" ? r.modifiedAt : undefined, url: RECIPE_ID.test(id) ? this.recipeUrl(id) : "" };
       }),
       limit: typeof limit === "number" ? limit : undefined,
     };
@@ -119,13 +120,12 @@ export class CookidooClient {
   // Authenticated JSON request against https://cookidoo.<country>/<path>.
   // DELETE is used only by deleteRecipe, which deletes one recipe by id.
   private async request(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, opts: { body?: unknown; accept?: string } = {}): Promise<{ status: number; data: unknown }> {
-    let res = await this.send(method, path, opts, await this.session.accessToken());
+    let { res, text } = await this.send(method, path, opts, await this.session.accessToken());
     // The cached token can be rejected before it expires (a login elsewhere, say): renew once and resend.
     if (res.status === 401) {
       await this.session.renew();
-      res = await this.send(method, path, opts, await this.session.accessToken());
+      ({ res, text } = await this.send(method, path, opts, await this.session.accessToken()));
     }
-    const text = await res.text();
     if (!res.ok) {
       // Cookidoo reports failed text moderation only in the error body text.
       const moderated = /moderation/i.test(text);
@@ -137,17 +137,13 @@ export class CookidooClient {
         moderated,
       );
     }
-    // A 2xx that is not JSON (a login or challenge page, say) must not read as "nothing there".
-    let data: unknown;
-    try {
-      data = text ? JSON.parse(text) : undefined;
-    } catch {
-      throw new CookidooError("api", res.status, `${method} ${path} answered with something other than JSON`, snippet(text));
-    }
-    return { status: res.status, data };
+    // A 2xx that is not JSON (a login or challenge page, say) must not read as "nothing there" when
+    // we read data (GET, POST). PATCH and DELETE need no body: their 2xx means the change was made.
+    if (!text || method === "PATCH" || method === "DELETE") return { status: res.status, data: undefined };
+    return { status: res.status, data: parseJson(text, res.status, "api", `${method} ${path}`) };
   }
 
-  private send(method: string, path: string, opts: { body?: unknown; accept?: string }, token: string): Promise<Response> {
+  private send(method: string, path: string, opts: { body?: unknown; accept?: string }, token: string): Promise<{ res: Response; text: string }> {
     const headers: Record<string, string> = {
       Authorization: `Bearer ${token}`,
       Accept: opts.accept ?? "application/json",
@@ -156,7 +152,7 @@ export class CookidooClient {
     const url = `${this.baseUrl}/${path.replace(/^\//, "")}`;
     const body = opts.body === undefined ? undefined : JSON.stringify(opts.body);
     // No silent redirects: a redirect to a login page would otherwise come back as a 200 page.
-    return timed((signal) => fetch(url, { method, headers, body, redirect: "manual", signal }), API_TIMEOUT_MS, "api", `${method} ${path}`);
+    return fetchText(url, { method, headers, body, redirect: "manual" }, API_TIMEOUT_MS, "api", `${method} ${path}`);
   }
 }
 

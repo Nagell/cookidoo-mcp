@@ -57,8 +57,9 @@ export function planCreate(input: CreateInput, labels: Labels): CreatePlan {
 export async function saveCreate(store: RecipeStore, input: CreateInput, plan: CreatePlan, deps: ServiceDeps) {
   const { meta, built } = plan;
   const id = await store.createRecipe(input.name);
-  const url = store.recipeUrl(id);
+  let url = "";
   try {
+    url = store.recipeUrl(id);
     await store.patchRecipe(id, { ingredients: input.ingredients, steps: built.steps, ...meta, tools: meta.tools ?? DEFAULT_DEVICES });
     const warnings = [...built.warnings];
     // The recipe exists now; an image that fails only costs a warning.
