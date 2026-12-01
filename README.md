@@ -17,14 +17,19 @@
     Unofficial, self-hosted MCP server that lets Claude write Thermomix TM7 recipes into your own Cookidoo account, plus a Claude skill that teaches Claude how to write them well
     <br />
     <br />
-    <a href="https://github.com/Nagell/cookidoo-mcp/raw/main/skills/cookidoo.skill"><img src="https://img.shields.io/badge/Download-Claude%20skill-D97757?style=for-the-badge" alt="Download the Claude skill"></a>
-    <br />
-    <br />
     <a href="https://github.com/Nagell/cookidoo-mcp/issues/new?labels=bug">Report Bug</a>
     ·
     <a href="https://github.com/Nagell/cookidoo-mcp/issues/new?labels=enhancement">Request Feature</a>
   </p>
 </div>
+
+<p align="center">
+<a href="https://github.com/Nagell/cookidoo-mcp/raw/main/skills/cookidoo.skill"><img src="https://img.shields.io/badge/Download-Claude%20skill-D97757?style=for-the-badge" alt="Download the Claude skill"></a>
+</p>
+
+<p align="center">
+<b>Two parts:</b> the <b>MCP server</b> in this repo, which you host yourself on Vercel and add to Claude as a custom connector (only the Google accounts you allow can use it), and the <b>skill</b>, which tells Claude how to shape recipes for the TM7. The skill needs the server; the server works without the skill.
+</p>
 
 <!-- SKILL -->
 ## The Claude skill
