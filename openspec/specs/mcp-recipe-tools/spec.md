@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change add-cookidoo-mcp-server. Update Purpose after archive.
+The MCP tools Claude uses to create, read, update, list and delete Created Recipes and to find openly licensed photos, including how steps, settings, modes, chips, devices and images are validated before anything reaches Cookidoo.
 
 ## Requirements
 

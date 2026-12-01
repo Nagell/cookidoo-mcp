@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change add-cookidoo-mcp-server. Update Purpose after archive.
+How the server talks to Cookidoo: the app-style login with token refresh, and the Created Recipes calls (create, read, list, patch, delete, image upload) with their timeouts and error stages.
 
 ## Requirements
 
