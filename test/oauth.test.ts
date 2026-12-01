@@ -2,8 +2,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { loadAuthConfig, type AuthConfig } from "../src/config/env.js";
-import { deriveKeys } from "../src/crypto.js";
-import type { GoogleAuth, GoogleIdentity } from "../src/google.js";
+import { deriveKeys } from "../src/auth/tokens.js";
+import type { GoogleAuth, GoogleIdentity } from "../src/auth/google.js";
 import { fakeStore } from "./support/fake-store.js";
 
 const BASE = "https://mcp.example.test";

@@ -26,7 +26,7 @@ Pure refactor: no behaviour change. Every step ends with `pnpm -s typecheck` cle
 
 ## 5. auth
 
-- [ ] 5.1 Move `src/crypto.ts` to `src/auth/tokens.ts` and `src/google.ts` to `src/auth/google.ts` (git mv first), and `test/google.test.ts` to `src/auth/google.test.ts`; verify typecheck and tests green
+- [x] 5.1 Move `src/crypto.ts` to `src/auth/tokens.ts` and `src/google.ts` to `src/auth/google.ts` (git mv first), and `test/google.test.ts` to `src/auth/google.test.ts`; verify typecheck and tests green
 
 ## 6. services
 

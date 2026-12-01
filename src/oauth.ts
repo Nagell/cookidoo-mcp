@@ -6,8 +6,8 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Context, Hono, MiddlewareHandler } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 import { isAllowedEmail, type AuthConfig } from "./config/env.js";
-import { seal, sign, unseal, verify, type Claims } from "./crypto.js";
-import type { GoogleAuth } from "./google.js";
+import { seal, sign, unseal, verify, type Claims } from "./auth/tokens.js";
+import type { GoogleAuth } from "./auth/google.js";
 
 const CODE_TTL = 60;
 const PENDING_TTL = 600;

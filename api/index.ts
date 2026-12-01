@@ -4,7 +4,7 @@ import { handle } from "hono/vercel";
 import { createApp } from "../src/app.js";
 import { loadAuthConfig, loadCookidooConfig } from "../src/config/env.js";
 import { CookidooClient } from "../src/cookidoo/client.js";
-import { createGoogleAuth } from "../src/google.js";
+import { createGoogleAuth } from "../src/auth/google.js";
 import { labelsFor } from "../src/i18n/index.js";
 
 const config = loadAuthConfig();

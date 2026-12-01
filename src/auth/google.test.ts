@@ -1,7 +1,7 @@
 import { exportJWK, generateKeyPair, SignJWT, type JWK } from "jose";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { AuthConfig } from "../src/config/env.js";
-import { createGoogleAuth } from "../src/google.js";
+import type { AuthConfig } from "../config/env.js";
+import { createGoogleAuth } from "./google.js";
 
 const CLIENT_ID = "client-123.apps.googleusercontent.com";
 const config = { googleClientId: CLIENT_ID, googleClientSecret: "secret" } as AuthConfig;
