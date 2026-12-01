@@ -6,6 +6,28 @@ The first review of this repository: every file, not just PR #2's diff (about 4,
 
 Pick by id which to fix on this branch before the merge.
 
+## Status (2026-12-01)
+
+Fixed on `feat/modes-images-and-labels`, each with tests (153 tests, typecheck clean):
+
+| ids | commit |
+| --- | --- |
+| M1 | `0af1102` fix: refuse recipe ids that could reach other Cookidoo paths |
+| M2 | `5a8b376` fix: check stored steps when only the devices change |
+| L1, T5 | `95ff9bf` fix: block every non-public address form in image downloads |
+| L2 | `d089de2` fix: require a real base64 AUTH_SECRET of at least 32 bytes |
+| L3 | `f97bc96` fix: end every sign-in after 90 days |
+| L5 | `1cc1219` fix: time out every call to Cookidoo, CIAM, Cloudinary and Google |
+| L4 | `82122c5` fix: treat non-JSON and redirected Cookidoo answers as errors |
+| L6 | `a2789bc` fix: allow manual settings without a time, as the editor saves them |
+| L8 | `62446b8` fix: keep image credits on tip updates and replace them with the image |
+| L9, L10, L11 | `0552cda` fix: check each label value next to its unit |
+| L12, L13 (+ slice-9-7 transparent PNGs) | `c5da2b1` fix: turn photos upright and clean uploader text |
+| T1, T2 | `ac73078` test: verify Google ID tokens and make the fake login strict |
+| T3, T4 | `65fcef5` test: cover failed deletes and updates against stored devices |
+
+Not picked, left as they are: L7, L14, S1-S3 and the unrefuted lows below. L2 still accepts a letters-only passphrase whose length is a multiple of 4 (it is valid base64); no check can prove randomness, so `openssl rand` in the README stays the real control.
+
 ## Medium
 
 ### M1. A crafted recipe id can reach other Cookidoo paths, delete included
