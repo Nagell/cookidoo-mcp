@@ -23,3 +23,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Skill download matches skills/cookidoo/
+        run: python3 scripts/pack-skill.py && git diff --exit-code skills/cookidoo.skill
