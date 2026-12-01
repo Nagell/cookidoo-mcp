@@ -313,7 +313,7 @@ describe("update_recipe with new devices only", () => {
 });
 
 describe("image credit lines", () => {
-  it("keeps the stored credit on a hints-only update, and replaces it when the image changes", async () => {
+  it("keeps the stored credit on a hints-only update and when the stored image is sent back", async () => {
     const fake = fakeStore();
     const client = await connect(fake.store);
     await call(client, "create_recipe", recipe);
@@ -322,9 +322,23 @@ describe("image credit lines", () => {
     await call(client, "update_recipe", { id: "r1", hints: ["Quelle: Chefkoch"] });
     expect(fake.recipes.get("r1")!.hints).toBe('Quelle: Chefkoch\nBild: "Soup" von Bo, CC BY 4.0');
 
-    // A Cookidoo image path needs no credit: the old credit goes, the other tips stay.
-    await call(client, "update_recipe", { id: "r1", image: "prod/img/customer-recipe/new.jpg" });
-    expect(fake.recipes.get("r1")!.hints).toBe("Quelle: Chefkoch");
+    // Sending the image get_recipe returned (a Cookidoo path) is not a new image: the credit stays,
+    // with or without new hints.
+    await call(client, "update_recipe", { id: "r1", image: "https://ugc.assets.tmecosys.com/image/upload/{transformation}/prod/img/customer-recipe/old.jpg" });
+    expect(fake.recipes.get("r1")!.hints).toBe('Quelle: Chefkoch\nBild: "Soup" von Bo, CC BY 4.0');
+    await call(client, "update_recipe", { id: "r1", image: "prod/img/customer-recipe/old.jpg", hints: ["Quelle: Oma"] });
+    expect(fake.recipes.get("r1")!.hints).toBe('Quelle: Oma\nBild: "Soup" von Bo, CC BY 4.0');
+  });
+});
+
+describe("tips that only look like credit lines", () => {
+  it("lets a hints update remove a user tip that starts with Bild:", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    await call(client, "create_recipe", recipe);
+    fake.recipes.get("r1")!.hints = 'Bild: Deko mit Petersilie\nBild: "Soup" von Bo, CC BY 4.0';
+    await call(client, "update_recipe", { id: "r1", hints: ["Quelle: Oma"] });
+    expect(fake.recipes.get("r1")!.hints).toBe('Quelle: Oma\nBild: "Soup" von Bo, CC BY 4.0');
   });
 });
 

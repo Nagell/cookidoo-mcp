@@ -70,6 +70,17 @@ describe("image on the tools", () => {
     expect(res.body.image).toContain("keep.jpg");
   });
 
+  it("update_recipe with a newly uploaded image replaces the old credit line", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    await call(client, "create_recipe", recipe);
+    fake.recipes.get("r1")!.hints = 'Quelle: Oma\nBild: Deko mit Petersilie\nBild: "Soup" von Bo, CC BY 4.0';
+    const base64 = Buffer.from(await png(50, 50)).toString("base64");
+    const res = await call(client, "update_recipe", { id: "r1", image: base64 });
+    expect(res.isError).toBe(false);
+    expect(fake.recipes.get("r1")!.hints).toBe("Quelle: Oma\nBild: Deko mit Petersilie");
+  });
+
   it("update_recipe with a bad image fails before any change", async () => {
     const fake = fakeStore();
     const client = await connect(fake.store);

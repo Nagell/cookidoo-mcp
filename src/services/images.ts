@@ -157,20 +157,23 @@ export async function cropSquare(bytes: Uint8Array): Promise<Uint8Array<ArrayBuf
 // or CDN URL, or a find_image result (which carries the credit its license needs).
 export type ImageInput = string | FoundImage;
 
-// Image path to PATCH plus the credit line its license needs.
-export async function prepareImage(store: RecipeStore, image: ImageInput, labels: Labels, lookup?: Lookup): Promise<{ path: string; credit?: string }> {
+// Image path to PATCH, the credit line its license needs, and whether it is a new upload
+// (false for a Cookidoo image path, which is reused as it is).
+export async function prepareImage(store: RecipeStore, image: ImageInput, labels: Labels, lookup?: Lookup): Promise<{ path: string; credit?: string; uploaded: boolean }> {
   if (typeof image === "object") {
     const bytes = await downloadImage(image.url, lookup);
-    return { path: await store.uploadImage(await cropSquare(bytes), "image/jpeg"), credit: creditLine(image, labels) };
+    return { path: await store.uploadImage(await cropSquare(bytes), "image/jpeg"), credit: creditLine(image, labels), uploaded: true };
   }
   const existing = cookidooImagePath(image);
-  if (existing) return { path: existing };
+  if (existing) return { path: existing, uploaded: false };
   const bytes = /^https?:\/\//i.test(image) ? await downloadImage(image, lookup) : decodeBase64Image(image);
-  return { path: await store.uploadImage(await cropSquare(bytes), "image/jpeg") };
+  return { path: await store.uploadImage(await cropSquare(bytes), "image/jpeg"), uploaded: true };
 }
 
 // Credit lines in any label language, so a recipe written in German keeps its credit after an English update.
-export const isCreditLine = (line: string) => [GERMAN, ENGLISH].some((l) => line.startsWith(`${l.credit.image}: `));
+// Matched by the shape creditLine() writes ("Bild: … , CC <license>…"), so a user tip that merely
+// starts with "Bild: " is not taken for one.
+export const isCreditLine = (line: string) => line.includes(", CC ") && [GERMAN, ENGLISH].some((l) => line.startsWith(`${l.credit.image}: `));
 
 // The hints with the credit line added once, as the stored text.
 export const withCredit = (hints: string[], credit?: string) => (credit && !hints.includes(credit) ? [...hints, credit] : hints).join("\n");
