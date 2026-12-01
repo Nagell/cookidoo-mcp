@@ -15,6 +15,13 @@ function required(env: NodeJS.ProcessEnv, name: string): string {
   return value;
 }
 
+export interface CookidooConfig {
+  email: string;
+  password: string;
+  country: string;
+  locale: string;
+}
+
 export function loadAuthConfig(
   env: NodeJS.ProcessEnv = process.env,
 ): AuthConfig {
@@ -41,4 +48,15 @@ export function isAllowedEmail(
   return (
     typeof email === "string" && config.allowedEmails.has(email.toLowerCase())
   );
+}
+
+// The Cookidoo account the server writes to. Lenient, as before: a missing value only
+// fails once Cookidoo is called, not at startup, so the OAuth routes keep working.
+export function loadCookidooConfig(env: NodeJS.ProcessEnv = process.env): CookidooConfig {
+  return {
+    email: env.COOKIDOO_EMAIL ?? "",
+    password: env.COOKIDOO_PASSWORD ?? "",
+    country: env.COOKIDOO_COUNTRY ?? "de",
+    locale: env.COOKIDOO_LOCALE ?? "de-DE",
+  };
 }

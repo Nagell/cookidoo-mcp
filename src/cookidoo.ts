@@ -22,6 +22,7 @@ import {
   IMAGE_UPLOAD_PRESET,
   IMAGE_PATH,
 } from "./constants/cookidoo.js";
+import type { CookidooConfig } from "./config/env.js";
 
 export type LoginStage = "discovery" | "login-page" | "credentials" | "token" | "refresh";
 
@@ -47,13 +48,6 @@ export class CookidooError extends Error {
     super(message);
     this.name = "CookidooError";
   }
-}
-
-export interface CookidooConfig {
-  email: string;
-  password: string;
-  country: string;
-  locale: string;
 }
 
 interface Tokens {
