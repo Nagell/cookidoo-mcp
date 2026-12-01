@@ -265,3 +265,16 @@ describe("tool guide language", () => {
     expect(guide({ ...ENGLISH, lang: "de" })).toContain('"3 Sek./Stufe 5"');
   });
 });
+
+describe("recipe ids", () => {
+  it("refuses ids that could reach another Cookidoo path, before any call", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    for (const id of ["../../organize/de-DE/api/custom-list/abc", "..", "r1?x=1", "%2e%2e", "a/b"]) {
+      expect((await call(client, "get_recipe", { id })).isError).toBe(true);
+      expect((await call(client, "delete_recipe", { id, confirm_name: "x" })).isError).toBe(true);
+      expect((await call(client, "update_recipe", { id, hints: ["x"] })).isError).toBe(true);
+    }
+    expect(fake.calls).toEqual([]);
+  });
+});

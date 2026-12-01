@@ -20,6 +20,9 @@ export const FULL_VIEW_ACCEPT = "application/vnd.vorwerk.customer-recipe.full+js
 
 export type LoginStage = "discovery" | "login-page" | "credentials" | "token" | "refresh";
 
+// Letters, digits, - and _ only: real ids are 26 characters of [0-9A-Z].
+export const RECIPE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
 export type ImageStage = "image-signature" | "image-upload";
 
 // Image upload as the web editor does it (flow from miaucl/cookidoo-api, MIT:
@@ -108,7 +111,14 @@ export class CookidooClient {
   }
 
   recipeUrl(id: string): string {
-    return `${this.baseUrl}/created-recipes/${this.cfg.locale}/${id}`;
+    return `${this.baseUrl}/${this.recipePath(id)}`;
+  }
+
+  // Path of one recipe. Refuses ids that could leave created-recipes ("..", "/", "%", "?"):
+  // Cookidoo ids look like 01M8MB4S19KVM19CN44Y6EMQYH.
+  private recipePath(id: string): string {
+    if (!RECIPE_ID.test(id)) throw new CookidooError("api", 0, `Not a recipe id: ${JSON.stringify(id.slice(0, 40))}`);
+    return `created-recipes/${this.cfg.locale}/${encodeURIComponent(id)}`;
   }
 
   // POST a blank Created Recipe and return its id.
@@ -120,7 +130,7 @@ export class CookidooClient {
   }
 
   async patchRecipe(id: string, fields: PatchFields): Promise<void> {
-    await this.request("PATCH", `created-recipes/${this.cfg.locale}/${id}`, { body: toPatchBody(fields) });
+    await this.request("PATCH", this.recipePath(id), { body: toPatchBody(fields) });
   }
 
   // Upload a JPEG/PNG and return its Cookidoo image path (prod/img/customer-recipe/<id>.jpg).
@@ -160,11 +170,11 @@ export class CookidooClient {
 
   // Deletes exactly one Created Recipe. The tool confirms the name first.
   async deleteRecipe(id: string): Promise<void> {
-    await this.request("DELETE", `created-recipes/${this.cfg.locale}/${id}`);
+    await this.request("DELETE", this.recipePath(id));
   }
 
   async getRecipe(id: string): Promise<Recipe> {
-    const { data } = await this.request("GET", `created-recipes/${this.cfg.locale}/${id}`, { accept: FULL_VIEW_ACCEPT });
+    const { data } = await this.request("GET", this.recipePath(id), { accept: FULL_VIEW_ACCEPT });
     return normalizeRecipe(data, id);
   }
 

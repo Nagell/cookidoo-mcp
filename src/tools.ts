@@ -2,7 +2,7 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { CookidooError, type CookidooClient, type PatchFields, type Recipe, type RecipeStep } from "./cookidoo.js";
+import { CookidooError, RECIPE_ID, type CookidooClient, type PatchFields, type Recipe, type RecipeStep } from "./cookidoo.js";
 import { cookidooImagePath, creditLine, cropSquare, decodeBase64Image, downloadImage, findImages, type FoundImage, type Lookup } from "./images.js";
 import { GERMAN, type Labels } from "./labels.js";
 import { MODE_NAMES, modeFromAnnotation } from "./modes.js";
@@ -96,6 +96,8 @@ const part = z.union([
 
 const step = z.object({ parts: z.array(part).min(1) }).strict();
 
+const recipeId = z.string().regex(RECIPE_ID, "a recipe id from create_recipe, get_recipe or list_recipes");
+
 // Devices the Cookidoo editor offers under "Geräte und Zubehör".
 const DEVICES = ["TM7", "TM6", "TM5"] as const;
 
@@ -151,7 +153,7 @@ const createSchema = z
 
 const updateSchema = z
   .object({
-    id: z.string().min(1),
+    id: recipeId,
     ingredients: z.array(z.string().min(1)).min(1).optional().describe("Send together with steps"),
     steps: z.array(step).min(1).optional().describe("Send together with ingredients"),
     ...metadata,
@@ -373,7 +375,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Read a Thermomix recipe",
       description: "Read one Created Recipe: name, ingredients, steps as parts (text, ingredient chips, settings), tools, times, yield and hints. The steps can be edited and sent back with update_recipe.",
-      inputSchema: z.object({ id: z.string().min(1) }).strict(),
+      inputSchema: z.object({ id: recipeId }).strict(),
     },
     async ({ id }) => {
       try {
@@ -428,7 +430,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       title: "Delete a Thermomix recipe",
       description:
         "Permanently delete ONE Created Recipe. Ask the user to confirm first, naming the recipe. confirm_name must equal the recipe's exact name (read it with get_recipe or list_recipes); otherwise nothing is deleted. No bulk delete.",
-      inputSchema: z.object({ id: z.string().min(1), confirm_name: z.string().min(1).describe("The recipe's exact current name") }).strict(),
+      inputSchema: z.object({ id: recipeId, confirm_name: z.string().min(1).describe("The recipe's exact current name") }).strict(),
       annotations: { destructiveHint: true, idempotentHint: false },
     },
     async ({ id, confirm_name }) => {

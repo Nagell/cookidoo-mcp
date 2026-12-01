@@ -346,3 +346,17 @@ describe("image upload", () => {
     expect(body).toEqual({ image: "prod/img/customer-recipe/abc123.jpg", isImageOwnedByUser: true });
   });
 });
+
+describe("recipe paths", () => {
+  it("never builds a request outside created-recipes", async () => {
+    const fake = fakeCookidoo();
+    const client = new CookidooClient(cfg);
+    for (const id of ["../../organize/de-DE/api/custom-list/abc", "..", "a%2Fb", "r1?x=1"]) {
+      await expect(client.deleteRecipe(id)).rejects.toThrow(/Not a recipe id/);
+      await expect(client.getRecipe(id)).rejects.toThrow(/Not a recipe id/);
+      await expect(client.patchRecipe(id, { hints: "x" })).rejects.toThrow(/Not a recipe id/);
+    }
+    expect(fake.calls.api).toBe(0);
+    expect(client.recipeUrl("01M8MB4S19KVM19CN44Y6EMQYH")).toBe("https://cookidoo.de/created-recipes/de-DE/01M8MB4S19KVM19CN44Y6EMQYH");
+  });
+});
