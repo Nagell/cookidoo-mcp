@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CookidooClient, CookidooError, normalizeRecipe } from "../src/cookidoo.js";
 
@@ -19,6 +20,7 @@ function fakeCookidoo(opts: FakeOptions = {}) {
   const calls = { discovery: 0, loginPage: 0, credentials: 0, codeGrant: 0, refresh: 0, api: 0 };
   const refreshTokensSeen: string[] = [];
   let state = "";
+  let challenge = "";
   let refreshCounter = 0;
 
   const tokenResponse = (refresh: string | undefined) =>
@@ -32,7 +34,13 @@ function fakeCookidoo(opts: FakeOptions = {}) {
       return Response.json({ authorization_endpoint: `${CIAM}/authz-srv/authz`, token_endpoint: `${CIAM}/token-srv/token` });
     }
     if (url.pathname === "/authz-srv/authz") {
-      state = url.searchParams.get("state") ?? "";
+      // The app-style login: public client mobile-android, PKCE S256, app redirect URI.
+      const q = url.searchParams;
+      if (q.get("client_id") !== "mobile-android" || q.get("code_challenge_method") !== "S256" || q.get("redirect_uri") !== "com.vorwerk.cookidoo://code-grant") {
+        return new Response("bad authorize request", { status: 400 });
+      }
+      state = q.get("state") ?? "";
+      challenge = q.get("code_challenge") ?? "";
       return new Response(null, { status: 302, headers: { Location: "https://eu.login.vorwerk.com/ciam/login", "Set-Cookie": "cidaas_sid=abc; Path=/" } });
     }
     if (url.href === "https://eu.login.vorwerk.com/ciam/login") {
@@ -42,6 +50,10 @@ function fakeCookidoo(opts: FakeOptions = {}) {
     }
     if (url.href === `${CIAM}/login-srv/login`) {
       calls.credentials++;
+      const form = new URLSearchParams(await req.text());
+      if (req.method !== "POST" || form.get("requestId") !== "req-123" || form.get("username") !== cfg.email || form.get("password") !== cfg.password) {
+        return new Response("Login failed", { status: 200 });
+      }
       if (opts.credentialsAccepted === false) return new Response("Login failed", { status: 200 });
       return new Response(null, { status: 302, headers: { Location: `com.vorwerk.cookidoo://code-grant?code=code-1&state=${state}` } });
     }
@@ -49,6 +61,10 @@ function fakeCookidoo(opts: FakeOptions = {}) {
       const form = new URLSearchParams(await req.text());
       if (form.get("grant_type") === "authorization_code") {
         calls.codeGrant++;
+        // The code from the redirect, and a verifier that matches the challenge from /authorize.
+        const verifier = form.get("code_verifier") ?? "";
+        const matches = createHash("sha256").update(verifier).digest("base64url") === challenge;
+        if (form.get("code") !== "code-1" || !matches || form.get("client_id") !== "mobile-android") return new Response("invalid_grant", { status: 400 });
         return tokenResponse("refresh-0");
       }
       calls.refresh++;
@@ -59,6 +75,8 @@ function fakeCookidoo(opts: FakeOptions = {}) {
     }
     if (url.host === "cookidoo.de") {
       calls.api++;
+      // Only the bearer token from the login works.
+      if (!/^Bearer access-\d+$/.test(req.headers.get("authorization") ?? "")) return new Response("no token", { status: 401 });
       if (opts.api) return opts.api(req, calls.api);
       return Response.json({ recipeId: "r1", recipeContent: { name: "Test" }, items: [] });
     }
