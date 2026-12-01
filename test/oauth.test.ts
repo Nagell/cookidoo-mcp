@@ -4,7 +4,7 @@ import { createApp } from "../src/app.js";
 import { loadAuthConfig, type AuthConfig } from "../src/config.js";
 import { deriveKeys } from "../src/crypto.js";
 import type { GoogleAuth, GoogleIdentity } from "../src/google.js";
-import { fakeStore } from "./fake-store.js";
+import { fakeStore } from "./support/fake-store.js";
 
 const BASE = "https://mcp.example.test";
 const CALLBACK = "https://claude.ai/api/mcp/auth_callback";

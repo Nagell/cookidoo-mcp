@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CookidooError } from "../src/cookidoo.js";
 import { ENGLISH } from "../src/labels.js";
 import { createRateLimiter, guide, RateLimitError, registerTools } from "../src/tools.js";
-import { fakeStore } from "./fake-store.js";
+import { fakeStore } from "./support/fake-store.js";
 
 async function connect(store = fakeStore().store, checkRate: () => void = () => {}) {
   const server = new McpServer({ name: "test", version: "0" });

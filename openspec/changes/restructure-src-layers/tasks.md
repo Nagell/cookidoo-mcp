@@ -4,8 +4,8 @@ Pure refactor: no behaviour change. Every step ends with `pnpm -s typecheck` cle
 
 ## 0. Start
 
-- [ ] 0.1 Start only after `feat/modes-images-and-labels` (PR #2) is merged (archiving that change waits for its end-to-end and TM7 checks and happens separately on `main`): branch `refactor/src-layers` from the updated `main`; verify `git log main` contains the PR #2 merge and `pnpm -s test` is green on the new branch; then rerun `base:openspec-plan-check` for this change, because the PR #2 review fixes change files the move map covers, and fold any drift in with `openspec-update-change`
-- [ ] 0.2 Move the shared test helpers to `test/support/` (`fake-store.ts`, `fixtures/fava-patch-body.json`) and fix their imports; verify typecheck and tests green
+- [x] 0.1 Start only after `feat/modes-images-and-labels` (PR #2) is merged (archiving that change waits for its end-to-end and TM7 checks and happens separately on `main`): branch `refactor/src-layers` from the updated `main`; verify `git log main` contains the PR #2 merge and `pnpm -s test` is green on the new branch; then rerun `base:openspec-plan-check` for this change, because the PR #2 review fixes change files the move map covers, and fold any drift in with `openspec-update-change`
+- [x] 0.2 Move the shared test helpers to `test/support/` (`fake-store.ts`, `fixtures/fava-patch-body.json`) and fix their imports; verify typecheck and tests green
 
 ## 1. constants and config
 
