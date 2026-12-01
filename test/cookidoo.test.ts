@@ -422,3 +422,10 @@ describe("answers that are not what was asked for", () => {
     await expect(new CookidooClient(cfg).patchRecipe("r1", { hints: "x" })).resolves.toBeUndefined();
   });
 });
+
+describe("failed delete", () => {
+  it("throws with the status when Cookidoo refuses the DELETE", async () => {
+    fakeCookidoo({ api: (req) => (req.method === "DELETE" ? new Response("forbidden", { status: 403 }) : Response.json({})) });
+    await expect(new CookidooClient(cfg).deleteRecipe("r1")).rejects.toMatchObject({ stage: "api", status: 403 });
+  });
+});

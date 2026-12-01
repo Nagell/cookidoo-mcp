@@ -324,3 +324,43 @@ describe("image credit lines", () => {
     expect(fake.recipes.get("r1")!.hints).toBe("Quelle: Chefkoch");
   });
 });
+
+describe("delete_recipe when Cookidoo refuses", () => {
+  it("reports the error with the id and keeps the recipe", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    await call(client, "create_recipe", recipe);
+    fake.store.deleteRecipe = async () => {
+      throw new CookidooError("api", 403, "DELETE created-recipes/de-DE/r1 failed (403)");
+    };
+    const res = await call(client, "delete_recipe", { id: "r1", confirm_name: "Zwiebelsuppe" });
+    expect(res.isError).toBe(true);
+    expect(res.body).toMatchObject({ id: "r1", error: expect.stringContaining("(403)") });
+    expect(fake.recipes.has("r1")).toBe(true);
+  });
+});
+
+describe("update_recipe with steps", () => {
+  const browning = { parts: [{ text: "Anbraten " }, { mode: { name: "browning", time_s: 300, temp: 160, power: "gentle" } }] };
+
+  it("checks new steps against the stored devices when tools are not sent", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    await call(client, "create_recipe", { ...recipe, tools: ["TM6"] });
+    const patches = fake.calls.filter((c) => c.op === "patch").length;
+    const res = await call(client, "update_recipe", { id: "r1", ingredients: recipe.ingredients, steps: [browning] });
+    expect(res.body.error).toMatch(/browning mode exists only on the TM7/);
+    expect(fake.calls.filter((c) => c.op === "patch").length).toBe(patches);
+  });
+
+  it("writes the new ingredient list with the new steps", async () => {
+    const fake = fakeStore();
+    const client = await connect(fake.store);
+    await call(client, "create_recipe", recipe);
+    const ingredients = ["1 Zwiebel", "300 g Wasser"];
+    const steps = [{ parts: [{ ingredient: "1 Zwiebel" }, { text: " schälen." }] }];
+    expect((await call(client, "update_recipe", { id: "r1", ingredients, steps })).isError).toBe(false);
+    expect(fake.calls.filter((c) => c.op === "patch").at(-1)?.fields).toMatchObject({ ingredients });
+    expect(fake.recipes.get("r1")!.ingredients).toEqual(ingredients);
+  });
+});
