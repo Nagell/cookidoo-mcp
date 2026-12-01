@@ -47,7 +47,7 @@ Pure refactor: no behaviour change. Every step ends with `pnpm -s typecheck` cle
 - [x] 9.2 Make the 8 exports used only inside their own file private (design D6); verify typecheck and tests green
 - [x] 9.3 Add `src/**/*.test.ts` to `.vercelignore`, update the source line in `README.md` (line 102: the file list and "tests are in `test/`", which becomes "next to their modules, helpers in `test/support/`") and `tsconfig.json` `include` if needed; verify `pnpm -s typecheck` and that `.vercelignore` drops the test files
 - [ ] 9.4 Preview deploy and a smoke test from Claude (list_recipes, get_recipe on a test recipe); verify both return the same shape as before the refactor
-- [ ] 9.5 Light review of the PR: rename detection (`git diff -M --stat main`), every moved-and-edited file read, import direction re-checked, error texts unchanged; fix findings
+- [x] 9.5 Light review of the PR: rename detection (`git diff -M --stat main`), every moved-and-edited file read, import direction re-checked, error texts unchanged; fix findings
 
 ## 10. Cookidoo skill (owner decision 2026-12-01: the one exception to "pure refactor")
 
