@@ -61,7 +61,7 @@ export function guide(labels: Labels): string {
 
 const setting = z
   .object({
-    time_s: z.number().int().positive().describe("Duration in seconds"),
+    time_s: z.number().int().positive().optional().describe("Duration in seconds; omit only for a setting without a time (the editor allows that)"),
     temp: z.union([z.number(), z.string()]).optional().describe('Temperature in °C, or "varoma" (TM6/TM5 only); omit for no heat'),
     speed: z.string().describe('"soft" or "0.5" … "10"'),
     reverse: z.boolean().optional().describe("Reverse rotation (stir without chopping)"),
@@ -203,7 +203,7 @@ export function stepToParts(step: RecipeStep): { parts: StepPart[]; other_annota
       const temp = value === "varoma" ? "varoma" : value === undefined ? undefined : Number(value);
       parts.push({
         setting: {
-          time_s: Number(data.time),
+          ...(data.time !== undefined ? { time_s: Number(data.time) } : {}),
           speed: String(data.speed),
           ...(temp === "varoma" || (temp !== undefined && Number.isFinite(temp)) ? { temp } : {}),
           ...(data.direction === "CCW" ? { reverse: true } : {}),

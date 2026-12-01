@@ -8,7 +8,8 @@ import { GERMAN, type Labels } from "./labels.js";
 import { buildMode, type ModeInput } from "./modes.js";
 
 export interface SettingInput {
-  time_s: number;
+  // Optional: the web editor also saves settings without a time (speed and direction only).
+  time_s?: number;
   temp?: number | string;
   speed: string;
   reverse?: boolean;
@@ -86,8 +87,8 @@ function closest(value: string, options: string[]): string | undefined {
 
 function settingData(s: SettingInput, where: string, tools: readonly string[]): Record<string, unknown> {
   if (typeof s.text !== "string" || s.text.trim() === "") throw new ValidationError(`${where}: setting needs a non-empty "text" (the label the user sees, e.g. "3 Sek./Stufe 5")`);
-  if (!Number.isInteger(s.time_s) || s.time_s <= 0) throw new ValidationError(`${where}: time_s must be a positive whole number of seconds`);
-  if (s.time_s > MAX_MANUAL_S) throw new ValidationError(`${where}: time_s ${s.time_s} is longer than the Cookidoo editor's 99 minutes (${MAX_MANUAL_S} s)`);
+  if (s.time_s !== undefined && (!Number.isInteger(s.time_s) || s.time_s <= 0)) throw new ValidationError(`${where}: time_s must be a positive whole number of seconds`);
+  if (s.time_s !== undefined && s.time_s > MAX_MANUAL_S) throw new ValidationError(`${where}: time_s ${s.time_s} is longer than the Cookidoo editor's 99 minutes (${MAX_MANUAL_S} s)`);
   const varoma = typeof s.temp === "string" && s.temp.trim().toLowerCase() === "varoma";
   if (typeof s.temp === "string" && !varoma) throw new ValidationError(`${where}: temperature must be a number (${ALLOWED_TEMPS_TEXT})`);
   // The TM7 editor offers no manual Varoma (only the steaming mode); TM6 and TM5 do.
@@ -101,7 +102,7 @@ function settingData(s: SettingInput, where: string, tools: readonly string[]): 
   if (s.temp !== undefined && speed !== "soft" && Number(speed) > 6) {
     throw new ValidationError(`${where}: speed ${speed} with heat is not allowed; the Cookidoo web editor disables speeds above 6 when a temperature is set`);
   }
-  const data: Record<string, unknown> = { time: s.time_s, speed };
+  const data: Record<string, unknown> = { ...(s.time_s !== undefined ? { time: s.time_s } : {}), speed };
   // Varoma as the editor writes it: with "C" when a TM6 is selected, without a unit for TM5 only.
   if (varoma) data.temperature = tools.includes("TM6") ? { value: "varoma", unit: "C" } : { value: "varoma" };
   else if (s.temp !== undefined) data.temperature = { value: String(s.temp), unit: "C" };
@@ -145,9 +146,9 @@ function mismatchWarnings(s: SettingInput, where: string): string[] {
   const speed = normalizeSpeed(String(s.speed));
   if (speed && speed !== "soft" && !has(speed)) out.push(`${where}: setting text "${s.text}" does not mention speed ${speed}`);
   if (typeof s.temp === "number" && !has(s.temp)) out.push(`${where}: setting text "${s.text}" does not mention ${s.temp} °C`);
-  const minutes = Math.floor(s.time_s / 60);
-  const seconds = s.time_s % 60;
-  const timeOk = has(s.time_s) || (minutes > 0 && has(minutes) && (seconds === 0 || has(seconds)));
+  const minutes = Math.floor((s.time_s ?? 0) / 60);
+  const seconds = (s.time_s ?? 0) % 60;
+  const timeOk = s.time_s === undefined || has(s.time_s) || (minutes > 0 && has(minutes) && (seconds === 0 || has(seconds)));
   if (!timeOk) out.push(`${where}: setting text "${s.text}" does not mention the time (${s.time_s} s)`);
   // The flags drive the machine; the words only label it. Catch labels that promise what the flags don't set.
   if (!s.reverse && (REVERSE_WORD.test(s.text) || s.text.includes(REVERSE_SYMBOL))) {

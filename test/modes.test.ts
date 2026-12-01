@@ -181,3 +181,14 @@ describe("label table", () => {
     expect(built.steps[1]!.text).toBe("1 min 30 sec/100°C//speed ");
   });
 });
+
+describe("settings without a time", () => {
+  it("round-trips the editor's time-less setting (raw capture 23:04:25)", () => {
+    const captured = { text: "Erwärmen \uE019/70°C \uE003/Stufe 10", annotations: [{ type: "TTS", data: { speed: "10", direction: "CCW" }, position: { offset: 16, length: 10 } }] };
+    const parts = stepToParts(captured).parts;
+    expect(parts[1]).toEqual({ setting: { speed: "10", reverse: true, text: "\uE003/Stufe 10" } });
+    const rebuilt = buildSteps([{ parts }], ingredients).steps[0]!;
+    expect(rebuilt.annotations[0]!.data).toEqual({ speed: "10", direction: "CCW" });
+    expect(rebuilt.text).toBe(captured.text);
+  });
+});
