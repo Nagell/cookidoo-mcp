@@ -5,7 +5,7 @@
 
 import { ValidationError } from "./errors.js";
 import { MODE_NAMES, MODE_SYMBOLS, type ModeName } from "./constants/modes.js";
-import { formatTime, type Labels } from "./labels.js";
+import { formatTime, type Labels } from "./i18n/index.js";
 
 export interface ModeInput {
   name: ModeName;

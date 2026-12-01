@@ -7,7 +7,7 @@ import { DEFAULT_DEVICES, DEVICES } from "./constants/devices.js";
 import { MODE_NAMES } from "./constants/modes.js";
 import { CookidooError, type CookidooClient, type PatchFields, type Recipe, type RecipeStep } from "./cookidoo.js";
 import { cookidooImagePath, creditLine, cropSquare, decodeBase64Image, downloadImage, findImages, type FoundImage, type Lookup } from "./images.js";
-import { GERMAN, type Labels } from "./labels.js";
+import { ENGLISH, GERMAN, type Labels } from "./i18n/index.js";
 import { modeFromAnnotation } from "./modes.js";
 import { buildSteps, ValidationError, type StepInput, type StepPart } from "./recipe-builder.js";
 
@@ -23,32 +23,8 @@ export interface ToolContext {
   lookup?: Lookup;
 }
 
-// Label examples in the configured language (as the Cookidoo editor writes them).
-const EXAMPLES = {
-  de: {
-    labels: '"3 Sek./Stufe 5", "5 Min./120°C/Stufe 1"',
-    reverse: '"15 Min./100°C/Linkslauf/Stufe 1"',
-    soft: '"Stufe soft" ("sanft")',
-    stored: '"15 Min./100°C/\uE003/Stufe 1" and "…/Stufe \uE002"',
-    chip: '"2 Zwiebeln, halbiert"',
-    chipShort: '{"ingredient": "2 Zwiebeln, halbiert", "text": "Zwiebeln"}',
-    oneAction: '"… in den Mixtopf geben und 3 Sek./Stufe 5 zerkleinern"',
-    parts: '("100 g Butter, für den Teig" / "50 g Butter, für die Glasur") and name the part in the step text ("Für die Glasur: …")',
-  },
-  en: {
-    labels: '"3 sec/speed 5", "5 min/120°C/speed 1"',
-    reverse: '"15 min/100°C/reverse/speed 1"',
-    soft: '"speed soft" ("gentle")',
-    stored: '"15 min/100°C/\uE003/speed 1" and "…/speed \uE002"',
-    chip: '"2 onions, halved"',
-    chipShort: '{"ingredient": "2 onions, halved", "text": "onions"}',
-    oneAction: '"… place in the mixing bowl and chop 3 sec/speed 5"',
-    parts: '("100 g butter, for the dough" / "50 g butter, for the glaze") and name the part in the step text ("For the glaze: …")',
-  },
-} as const;
-
 export function guide(labels: Labels): string {
-  const e = EXAMPLES[labels.lang];
+  const e = labels.examples;
   return `TM7 conventions:
 - One setting per action. Write the label text yourself; the server attaches the setting to that text. Labels follow the Cookidoo editor: ${e.labels}.
 - Reverse and soft stirring are set with "reverse": true and "speed": "soft"; those fields drive the machine. The server then fills in the Thermomix symbols in the label: write ${e.reverse} or leave the word out; for soft write ${e.soft} or leave it out. A label that says reverse or soft without the matching field returns a warning. Stored as ${e.stored}.
@@ -282,7 +258,8 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
   }
 
   // Credit lines written by creditLine(), in either label language.
-  const isCreditLine = (line: string) => /^(Bild|Image): /.test(line);
+  // Credit lines in any label language, so a recipe written in German keeps its credit after an English update.
+  const isCreditLine = (line: string) => [GERMAN, ENGLISH].some((l) => line.startsWith(`${l.credit.image}: `));
   const withCredit = (hints: string[], credit?: string) => (credit && !hints.includes(credit) ? [...hints, credit] : hints).join("\n");
 
   server.registerTool(

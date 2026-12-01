@@ -4,7 +4,7 @@
 
 import type { RecipeAnnotation, RecipeStep } from "./cookidoo.js";
 import { ValidationError } from "./errors.js";
-import { GERMAN, type Labels } from "./labels.js";
+import { GERMAN, type Labels } from "./i18n/index.js";
 import { buildMode, type ModeInput } from "./modes.js";
 import { DEFAULT_DEVICES } from "./constants/devices.js";
 

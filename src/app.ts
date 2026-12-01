@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import type { Labels } from "./labels.js";
+import type { Labels } from "./i18n/index.js";
 import { handleMcp } from "./mcp.js";
 import { mountOAuth, requireBearer, type AuthVariables, type OAuthDeps } from "./oauth.js";
 import { createRateLimiter, type RecipeStore } from "./tools.js";

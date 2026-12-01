@@ -3,7 +3,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CookidooError } from "../src/cookidoo.js";
-import { ENGLISH } from "../src/labels.js";
+import { ENGLISH, GERMAN } from "../src/i18n/index.js";
 import { createRateLimiter, guide, RateLimitError, registerTools } from "../src/tools.js";
 import { fakeStore } from "./support/fake-store.js";
 
@@ -263,7 +263,7 @@ describe("tool guide language", () => {
     const create = (await client.listTools()).tools.find((t) => t.name === "create_recipe")!;
     expect(create.description).toContain('"3 sec/speed 5"');
     expect(create.description).not.toContain("Stufe");
-    expect(guide({ ...ENGLISH, lang: "de" })).toContain('"3 Sek./Stufe 5"');
+    expect(guide(GERMAN)).toContain('"3 Sek./Stufe 5"');
   });
 });
 

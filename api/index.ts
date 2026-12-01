@@ -5,7 +5,7 @@ import { createApp } from "../src/app.js";
 import { loadAuthConfig, loadCookidooConfig } from "../src/config/env.js";
 import { CookidooClient } from "../src/cookidoo.js";
 import { createGoogleAuth } from "../src/google.js";
-import { labelsFor } from "../src/labels.js";
+import { labelsFor } from "../src/i18n/index.js";
 
 const config = loadAuthConfig();
 const cookidoo = loadCookidooConfig();

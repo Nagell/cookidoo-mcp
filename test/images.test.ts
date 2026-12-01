@@ -4,7 +4,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { cookidooImagePath, creditLine, cropSquare, downloadImage, findImages, MAX_IMAGE_BYTES } from "../src/images.js";
-import { ENGLISH, GERMAN } from "../src/labels.js";
+import { ENGLISH, GERMAN } from "../src/i18n/index.js";
 import { registerTools } from "../src/tools.js";
 import { fakeStore } from "./support/fake-store.js";
 

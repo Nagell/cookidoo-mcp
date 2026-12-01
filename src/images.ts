@@ -6,7 +6,7 @@ import { BlockList, isIP } from "node:net";
 import sharp from "sharp";
 import { IMAGE_PATH_PATTERN } from "./constants/cookidoo.js";
 import { ValidationError } from "./errors.js";
-import type { Labels } from "./labels.js";
+import type { Labels } from "./i18n/index.js";
 
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT_MS = 10_000;
@@ -62,12 +62,12 @@ export function creditLine(image: Partial<FoundImage>, labels: Labels): string |
   image = { ...image, title: image.title && cleanText(image.title), creator: image.creator && cleanText(image.creator) };
   if (!image.license || NO_CREDIT.has(image.license)) return undefined;
   const license = `CC ${image.license.toUpperCase()}${image.license_version ? ` ${image.license_version}` : ""}`;
-  const de = labels.lang === "de";
+  const w = labels.credit;
   const parts = [
-    `${de ? "Bild" : "Image"}: ${image.title ? `"${image.title}"` : de ? "Foto" : "Photo"}${image.creator ? ` ${de ? "von" : "by"} ${image.creator}` : ""}`,
+    `${w.image}: ${image.title ? `"${image.title}"` : w.photo}${image.creator ? ` ${w.by} ${image.creator}` : ""}`,
     image.license_url ? `${license} (${image.license_url})` : license,
   ];
-  if (image.source) parts.push(`${de ? "Quelle" : "Source"}: ${image.source}`);
+  if (image.source) parts.push(`${w.source}: ${image.source}`);
   return parts.join(", ");
 }
 

@@ -14,7 +14,7 @@ Pure refactor: no behaviour change. Every step ends with `pnpm -s typecheck` cle
 
 ## 2. i18n
 
-- [ ] 2.1 Split `src/labels.ts` into `src/i18n/de.ts`, `en.ts`, `index.ts`; move the tool-guide examples and the image credit words into `Labels` (design D5); verify the guide test (en-GB shows English examples) and the credit-line tests still pass unchanged
+- [x] 2.1 Split `src/labels.ts` into `src/i18n/de.ts`, `en.ts`, `index.ts`; move the tool-guide examples and the image credit words into `Labels` (design D5); verify the guide test (en-GB shows English examples) and the credit-line tests still pass unchanged
 
 ## 3. domain
 

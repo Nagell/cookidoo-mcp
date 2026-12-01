@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeRecipe, toPatchBody } from "../src/cookidoo.js";
-import { ENGLISH, formatTime, GERMAN, labelsFor } from "../src/labels.js";
+import { ENGLISH, formatTime, GERMAN, labelsFor } from "../src/i18n/index.js";
 import { buildMode, type ModeInput } from "../src/modes.js";
 import { buildSteps, ValidationError, type StepInput } from "../src/recipe-builder.js";
 import { stepToParts } from "../src/tools.js";
