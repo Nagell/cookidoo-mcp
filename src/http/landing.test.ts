@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { fakeStore } from "../../test/support/fake-store.js";
 import type { GoogleAuth } from "../auth/google.js";
 import { loadAuthConfig } from "../config/env.js";
-import { SKILL_DOWNLOAD_URL } from "../constants/project.js";
 import { createApp } from "./app.js";
 import { landingPage } from "./landing.js";
 
@@ -12,6 +11,7 @@ const google: GoogleAuth = { authorizeUrl: () => "https://google.test", exchange
 const app = createApp({
   config: loadAuthConfig({
     PUBLIC_BASE_URL: BASE,
+    REPO_URL: "https://github.com/someone/cookidoo-fork/",
     GOOGLE_CLIENT_ID: "g",
     GOOGLE_CLIENT_SECRET: "s",
     ALLOWED_EMAILS: "me@example.com",
@@ -30,13 +30,18 @@ describe("info page", () => {
     expect(res.headers.get("content-type")).toContain("text/html");
     const html = await res.text();
     expect(html).toContain(`<code>${BASE}/mcp</code>`);
-    expect(html).toContain(SKILL_DOWNLOAD_URL);
+    expect(html).toContain('href="https://github.com/someone/cookidoo-fork/raw/main/skills/cookidoo.skill"');
+    expect(html).toContain('href="https://github.com/someone/cookidoo-fork"');
     expect(html).toContain("Eigenen Connector hinzufügen");
     expect(html).toContain("Add custom connector");
   });
 
+  it("needs REPO_URL, so a fork cannot link to someone else's repository by accident", () => {
+    expect(() => loadAuthConfig({ PUBLIC_BASE_URL: BASE, GOOGLE_CLIENT_ID: "g", GOOGLE_CLIENT_SECRET: "s", ALLOWED_EMAILS: "me@example.com", AUTH_SECRET: randomBytes(32).toString("base64") })).toThrow(/REPO_URL/);
+  });
+
   it("escapes the address", () => {
-    expect(landingPage('https://x.test/"><script>')).not.toContain('"><script>');
+    expect(landingPage('https://x.test/"><script>', 'https://r.test/"><b>')).not.toMatch(/"><(script|b)>/);
   });
 });
 

@@ -3,7 +3,6 @@
 // /mcp address from the config, so every deployment and fork shows its own.
 
 import type { Context, Hono, MiddlewareHandler } from "hono";
-import { REPO_URL, SKILL_DOWNLOAD_URL } from "../constants/project.js";
 import type { AuthVariables, OAuthDeps } from "./oauth/shared.js";
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
@@ -60,7 +59,7 @@ const ENGLISH: PageText = {
   repo: "Project on GitHub",
 };
 
-function section(t: PageText, address: string): string {
+function section(t: PageText, address: string, repo: string): string {
   return `<section lang="${t.lang}">
 <h1>${t.title}</h1>
 <p>${t.intro}</p>
@@ -69,13 +68,14 @@ function section(t: PageText, address: string): string {
 <p class="note">${t.notInBrowser}</p>
 <ol>${t.steps.map((s) => `<li>${s}</li>`).join("")}</ol>
 <p class="note">${t.allowed}</p>
-<p><a class="button" href="${SKILL_DOWNLOAD_URL}">${t.links}</a> <a href="${REPO_URL}">${t.repo}</a></p>
+<p><a class="button" href="${repo}/raw/main/skills/cookidoo.skill">${t.links}</a> <a href="${repo}">${t.repo}</a></p>
 </section>`;
 }
 
-// The whole page; `resource` is the server's /mcp address (config.resource).
-export function landingPage(resource: string): string {
+// The whole page; `resource` is the server's /mcp address, `repoUrl` the project repository (both from the config).
+export function landingPage(resource: string, repoUrl: string): string {
   const address = escape(resource);
+  const repo = escape(repoUrl);
   return `<!doctype html>
 <html lang="de">
 <head>
@@ -98,8 +98,8 @@ a { color: var(--accent); }
 </style>
 </head>
 <body>
-${section(GERMAN, address)}
-${section(ENGLISH, address)}
+${section(GERMAN, address, repo)}
+${section(ENGLISH, address, repo)}
 <script>
 for (const b of document.querySelectorAll("button[data-copied]")) {
   b.addEventListener("click", async () => {
@@ -116,7 +116,7 @@ for (const b of document.querySelectorAll("button[data-copied]")) {
 
 // GET /: the info page.
 export function mountLanding<E extends { Variables: AuthVariables }>(app: Hono<E>, deps: OAuthDeps): void {
-  const html = landingPage(deps.config.resource);
+  const html = landingPage(deps.config.resource, deps.config.repoUrl);
   app.get("/", (c) => c.html(html));
 }
 

@@ -12,6 +12,7 @@ const CALLBACK = "https://claude.ai/api/mcp/auth_callback";
 function makeConfig(overrides: { secret?: string; allowed?: string } = {}): AuthConfig {
   return loadAuthConfig({
     PUBLIC_BASE_URL: BASE,
+    REPO_URL: "https://github.com/example/cookidoo-mcp",
     GOOGLE_CLIENT_ID: "google-client",
     GOOGLE_CLIENT_SECRET: "google-secret",
     ALLOWED_EMAILS: overrides.allowed ?? "Me@Example.com, partner@example.com",
