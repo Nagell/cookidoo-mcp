@@ -2,11 +2,11 @@
 // The caller writes all text; the server only computes positions (UTF-16
 // code units, which is what JS string indices are) and validates values.
 
-import type { RecipeAnnotation, RecipeStep } from "./cookidoo.js";
+import type { RecipeAnnotation, RecipeStep } from "../cookidoo.js";
 import { ValidationError } from "./errors.js";
-import { GERMAN, type Labels } from "./i18n/index.js";
+import { GERMAN, type Labels } from "../i18n/index.js";
 import { buildMode, type ModeInput } from "./modes.js";
-import { DEFAULT_DEVICES } from "./constants/devices.js";
+import { DEFAULT_DEVICES } from "../constants/devices.js";
 
 export interface SettingInput {
   // Optional: the web editor also saves settings without a time (speed and direction only).

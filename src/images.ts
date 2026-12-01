@@ -5,7 +5,7 @@ import { lookup as dnsLookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
 import sharp from "sharp";
 import { IMAGE_PATH_PATTERN } from "./constants/cookidoo.js";
-import { ValidationError } from "./errors.js";
+import { ValidationError } from "./domain/errors.js";
 import type { Labels } from "./i18n/index.js";
 
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;

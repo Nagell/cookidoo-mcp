@@ -4,8 +4,8 @@
 // accepts more, but the editor is the contract the TM7 is known to handle.
 
 import { ValidationError } from "./errors.js";
-import { MODE_NAMES, MODE_SYMBOLS, type ModeName } from "./constants/modes.js";
-import { formatTime, type Labels } from "./i18n/index.js";
+import { MODE_NAMES, MODE_SYMBOLS, type ModeName } from "../constants/modes.js";
+import { formatTime, type Labels } from "../i18n/index.js";
 
 export interface ModeInput {
   name: ModeName;

@@ -8,8 +8,8 @@ import { MODE_NAMES } from "./constants/modes.js";
 import { CookidooError, type CookidooClient, type PatchFields, type Recipe, type RecipeStep } from "./cookidoo.js";
 import { cookidooImagePath, creditLine, cropSquare, decodeBase64Image, downloadImage, findImages, type FoundImage, type Lookup } from "./images.js";
 import { ENGLISH, GERMAN, type Labels } from "./i18n/index.js";
-import { modeFromAnnotation } from "./modes.js";
-import { buildSteps, ValidationError, type StepInput, type StepPart } from "./recipe-builder.js";
+import { modeFromAnnotation } from "./domain/modes.js";
+import { buildSteps, ValidationError, type StepInput, type StepPart } from "./domain/recipe-builder.js";
 
 export type RecipeStore = Pick<CookidooClient, "createRecipe" | "patchRecipe" | "getRecipe" | "listRecipes" | "recipeUrl" | "deleteRecipe" | "uploadImage">;
 
@@ -257,7 +257,6 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
     return { path: await store.uploadImage(await cropSquare(bytes), "image/jpeg") };
   }
 
-  // Credit lines written by creditLine(), in either label language.
   // Credit lines in any label language, so a recipe written in German keeps its credit after an English update.
   const isCreditLine = (line: string) => [GERMAN, ENGLISH].some((l) => line.startsWith(`${l.credit.image}: `));
   const withCredit = (hints: string[], credit?: string) => (credit && !hints.includes(credit) ? [...hints, credit] : hints).join("\n");

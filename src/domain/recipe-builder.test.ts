@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { toPatchBody, type RecipeAnnotation } from "../src/cookidoo.js";
-import { buildSteps, ValidationError, type StepInput } from "../src/recipe-builder.js";
-import { stepToParts } from "../src/tools.js";
+import { toPatchBody, type RecipeAnnotation } from "../cookidoo.js";
+import { buildSteps, ValidationError, type StepInput } from "./recipe-builder.js";
+import { stepToParts } from "../tools.js";
 
 interface FixtureStep {
   type: string;
@@ -10,7 +10,7 @@ interface FixtureStep {
   annotations: RecipeAnnotation[];
 }
 
-const fixture = JSON.parse(readFileSync(new URL("./support/fava-patch-body.json", import.meta.url), "utf8")) as {
+const fixture = JSON.parse(readFileSync(new URL("../../test/support/fava-patch-body.json", import.meta.url), "utf8")) as {
   ingredients: Array<{ type: string; text: string }>;
   instructions: FixtureStep[];
 };
