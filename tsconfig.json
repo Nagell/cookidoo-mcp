@@ -7,6 +7,9 @@
     "noUncheckedIndexedAccess": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
+    "typeRoots": [
+      "./node_modules/@types"
+    ],
     "types": [
       "node"
     ],
