@@ -27,7 +27,7 @@ Authorization codes, access tokens and refresh tokens SHALL be encrypted with `A
 - **THEN** only the first exchange gets tokens, and every other gets `invalid_grant`
 
 #### Scenario: Code in the wrong hands
-- **WHEN** someone sends a code without its verifier, or for another client or redirect address
+- **WHEN** someone sends a code with a wrong verifier, or for another client or redirect address
 - **THEN** they get `invalid_grant`, and the code still works for the client it belongs to
 
 #### Scenario: Connection deleted

@@ -56,5 +56,5 @@
 - [ ] 7.5 A second person links an account and sees only their own recipes
 - [ ] 7.6 Change the site, log out (Claude keeps working), disconnect and delete; check that the rows are gone
 - [ ] 7.7 Log in a second time and check that the same user record is found
-- [ ] 7.8 Connect with a real ChatGPT account: sign in, list, create with a picture, change and delete a recipe. Only if it works, add the steps and the tested plan to README and info page
+- [ ] 7.8 Ask Bene to add the connector in ChatGPT, with screenshots just for us or checked by his coding agent: sign in, list, create with a picture, change and delete a recipe. Only if it works, add a few simple steps and the tested plan to README and info page, without pictures and easy to follow for people who are not technical
 - [ ] 7.9 Remove the old `COOKIDOO_*`, `ALLOWED_EMAILS` and `GOOGLE_*` variables in Vercel, and delete the Google OAuth app

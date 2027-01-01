@@ -32,7 +32,7 @@ If the connector is missing, give this guide and stop (or, if the user wants, go
 The connector belongs to the Claude account and works on the web, desktop and mobile.
 
 **Settings and expired logins**
-- The user wants to change their Cookidoo country or language, disconnect an app, log in to Cookidoo again or delete their data: call `account_settings` and give them the link. It works once, for 15 minutes, and they should not share it. It changes nothing by itself.
+- The user wants to change their Cookidoo country (the language follows it), disconnect an app, log in to Cookidoo again or delete their data: call `account_settings` and give them the link. It works once, for 15 minutes, and they should not share it. It changes nothing by itself.
 - A tool says that the Cookidoo login has ended: give the user the link from the error. After they have logged in there, try again. The connector does not have to be added again.
 - A tool says that the service is temporarily unavailable: wait a minute and try again. Don't suggest removing the connector.
 

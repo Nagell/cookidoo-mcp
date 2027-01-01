@@ -14,7 +14,7 @@
   <h3 align="center">Cookidoo-MCP</h3>
 
   <p align="center">
-    Unofficial, self-hosted MCP server that lets Claude write Thermomix TM7 recipes into your own Cookidoo account, plus a Claude skill that teaches Claude how to write them well
+    Unofficial, self-hosted connector (MCP server) that lets your AI app write Thermomix TM7 recipes into your own Cookidoo account. Made for Claude, with a skill that teaches it how to write them well. ChatGPT is prepared, but not tested yet
     <br />
     <br />
     <a href="https://github.com/Nagell/cookidoo-mcp/issues/new?labels=bug">Report Bug</a>
@@ -83,16 +83,16 @@ https://cookidoo-kerngesund-mcp.vercel.app/mcp
 <!-- ABOUT THE PROJECT -->
 ## About The Project
 
-Cookidoo has no public API and typing a recipe into the editor step by step on a phone is miserable. This server gives Claude (Desktop, claude.ai web and the mobile app) a handful of tools to create "Created Recipes" in your own Cookidoo account. Everyone who connects uses their own account. Recipes include the guided-cooking part: time, temperature and speed (plus reverse and soft) as tappable settings, and ingredients as weighable chips.
+Cookidoo has no public API and typing a recipe into the editor step by step on a phone is miserable. With this server you ask your AI app instead, and it saves the finished recipe under "Created Recipes" in your own Cookidoo account. It works with Claude on the web, on the desktop and on the phone. ChatGPT should work the same way, but nobody has tried it yet. Everyone who connects uses their own account. Recipes include the guided-cooking part: time, temperature and speed (plus reverse and soft) as tappable settings, and ingredients as weighable chips.
 
 It runs on Vercel, so it works from the phone with your computer off. The recipes were checked on a real TM7.
 
-Claude writes the step text. The server attaches the settings and chips, computes the positions, fills in the Thermomix symbols (U+E003 reverse, U+E002 soft) from readable words like "Linkslauf"/"reverse" or "Stufe soft", and validates values the way the Cookidoo editor does. If something looks off it hands back warnings instead of silently saving a broken step: label and values that disagree, a label that says reverse or soft without the flag set, or more than one cooking action in a single step.
+The AI writes the step text. The server attaches the settings and chips, computes the positions, fills in the Thermomix symbols (U+E003 reverse, U+E002 soft) from readable words like "Linkslauf"/"reverse" or "Stufe soft", and validates values the way the Cookidoo editor does. If something looks off it hands back warnings instead of silently saving a broken step: label and values that disagree, a label that says reverse or soft without the flag set, or more than one cooking action in a single step.
 
 The seven editor modes (Teig kneten, Turbo, Anbraten, Dampfgaren with the Varoma, Pürieren, Erwärmen, Reis kochen) work too. For those the server writes the label itself, exactly as the Cookidoo editor does, in German or English depending on the Cookidoo country you chose. A recipe can get a photo, either from a link or from an openly licensed image search, with the credit added to the tips.
 
 ```text
-Claude (Desktop / web / mobile)          Browser
+AI app (Claude, ChatGPT untested)        Browser
    |  MCP over Streamable HTTP,             |  login page and settings page:
    |  OAuth 2.1 + PKCE                      |  Cookidoo email and password, once
    v                                        v
@@ -140,7 +140,7 @@ Plus [Neon](https://neon.com/) for the database and [jose](https://github.com/pa
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/en/) 22.18 or newer (older versions cannot run the TypeScript script for the database)
+- [Node.js](https://nodejs.org/en/) 22.19 or newer (older versions cannot run the TypeScript script for the database)
 - pnpm
 
   ```sh
@@ -333,6 +333,7 @@ With the code as it is here:
 - Login limits, also counting successful logins: 5 per email and 10 per IP address in 15 minutes, and 100 per hour for the whole server.
 - OAuth 2.1 with dynamic client registration and PKCE (S256). Only the callback addresses of Claude and ChatGPT and apps on your own computer are accepted.
 - Codes, access tokens and refresh tokens are encrypted with `AUTH_SECRET`. The connection is looked up on every request, so disconnecting works at once.
+- Refresh tokens are not replaced on use. A stolen one works until you disconnect the app, for 90 days at most.
 - Rotating `AUTH_SECRET` signs everyone out, and everyone has to log in to Cookidoo again.
 - Deleted data can stay in Neon's change history for about 6 hours (free plan).
 - The server's own logs contain method, path, status and duration, and for errors the step that failed. No passwords, tokens or request bodies.

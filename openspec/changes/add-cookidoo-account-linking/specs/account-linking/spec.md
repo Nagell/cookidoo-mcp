@@ -135,7 +135,7 @@ The server SHALL let users disconnect one of their connections or delete everyth
 - **THEN** the user and all connections are deleted, the token of the ticket's connection is revoked at Cookidoo, and the AI clients must sign in again
 
 ### Requirement: Daily cleanup
-A daily job SHALL delete login attempts older than an hour, expired tickets, connections whose Cookidoo login ended more than 30 days ago, and users without any connection. It SHALL only run with the correct `CRON_SECRET`.
+A daily job SHALL delete login attempts older than an hour, expired tickets, connections whose Cookidoo login ended more than 30 days ago, and users without any connection whose record has not changed for an hour. It SHALL only run with the correct `CRON_SECRET`.
 
 #### Scenario: Quiet server
 - **WHEN** nobody uses the server for weeks

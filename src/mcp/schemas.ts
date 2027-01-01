@@ -89,7 +89,7 @@ const metadata = {
         .strict(),
     ])
     .optional()
-    .describe("Recipe image: an https URL, base64 JPEG/PNG data, a find_image result (its credit goes into the hints), or the image get_recipe returned. Cropped to a centred square."),
+    .describe("Recipe image: an https URL, base64 JPEG/PNG/WebP data, a find_image result (its credit goes into the hints), or the image get_recipe returned. Cropped to a centred square."),
   tools: z
     .array(z.enum(DEVICES))
     .min(1)

@@ -104,7 +104,7 @@ A daily job (Vercel cron, `GET /cron/cleanup`, protected by `CRON_SECRET`) delet
 
 All queries go through one wrapper:
 
-- One request may wait 15 seconds in total for the database, over all its queries. A query gets up to 4 seconds per attempt and up to 3 attempts with a short, growing, random pause. That is far more than the documented wake-up time.
+- One request may wait 15 seconds in total for the database, over all its queries. Only saving refreshed Cookidoo tokens has 15 seconds of its own, because their loss cannot be undone. A query gets up to 4 seconds per attempt and up to 3 attempts with a short, growing, random pause. That is far more than the documented wake-up time.
 - The function ends after 60 seconds, and a Cookidoo call may take 20, an image upload 30. A refresh therefore only starts when at least 25 seconds are left, enough for the refresh and for saving; otherwise the tool asks to try again.
 - Only connection errors, timeouts, 5xx and transactions that Postgres ended because of another one (deadlock, serialization failure) are retried. Any other SQL error or a 402 (limit reached) is not.
 - Every write is safe to repeat: inserts carry an id made by the server, updates set absolute values, and a lease names its owner.
@@ -201,6 +201,7 @@ Open until a real test: which ChatGPT plans may use tools that write. OpenAI's d
 - **Cloudflare or Vorwerk may block many logins from one server.** The server-wide limit helps; a block would hit every user.
 - **Vorwerk's terms** may not allow this, and a public instance is easier to notice than a private one.
 - **A new login is needed** after 30 days without use, and at the latest after 90 days (D2).
+- **Our refresh tokens are not replaced on use.** OAuth 2.1 asks for that. A stolen one works until the user disconnects the app, for 90 days at most. Strict replacement would force honest users to log in to Cookidoo again whenever their AI client loses one answer, because the key of the connection is inside the token. Accepted for now. If it is added later, the old token should only die when the new one is first used.
 - **A sign-in link sent by someone else** could connect the victim's Cookidoo account to the sender's AI client, if that client does not check who started the sign-in. Only Claude's, ChatGPT's and local addresses are allowed as targets, and the login page shows the target, but this rests partly on these clients.
 - **Neon's free plan can run out.** 100 compute hours are 400 hours at the smallest size, and a month has about 720. Every request keeps the database awake for 5 more minutes, so steady use, or a stranger sending one login every few minutes, can stop the server for everyone until the next month. Normal use is far below that, so the owner accepts this. An idle AI client costs nothing: `/mcp` answers `GET` and `DELETE` with 405 before it asks the database, because clients would reopen an event stream after every cut and never let the database pause. The compute size is fixed at the minimum.
 - **Shared image search.** All users share Openverse's anonymous limit (reported as 200 searches a day). When it is used up, `find_image` fails and recipes still work.
