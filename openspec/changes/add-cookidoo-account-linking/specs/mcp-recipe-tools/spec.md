@@ -14,6 +14,17 @@ The MCP server SHALL expose exactly `create_recipe`, `update_recipe`, `get_recip
 - **WHEN** Claude lists tools
 - **THEN** it receives these tools with zod-derived JSON schemas and descriptions that explain: one setting or mode per action; ingredient chips must match an ingredient line exactly (optionally with shorter chip text); use reverse for stirring without chopping; the label convention of the user's language; do not retry `create_recipe` after an error but use `update_recipe` with the returned id, and after a timeout call `list_recipes` first; put the source and image credit into `hints`; for dishes with several parts, disambiguate repeated ingredients and name the part in the step text; confirm with the user before `delete_recipe`
 
+### Requirement: Rate limiting and logging
+The server SHALL apply a best-effort in-memory limit per authenticated user and SHALL never log secrets.
+
+#### Scenario: Too many calls
+- **WHEN** a user exceeds 20 tool calls within 10 minutes on one instance
+- **THEN** further calls fail with a retry-after message
+
+#### Scenario: Logs
+- **WHEN** any request is handled
+- **THEN** logs may contain tool name, recipe id and status, but never tokens, passwords, authorization codes, links to the settings page or full request bodies
+
 ## ADDED Requirements
 
 ### Requirement: account_settings
