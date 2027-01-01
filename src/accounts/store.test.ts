@@ -18,6 +18,9 @@ interface Harness {
 
 const inDays = (days: number) => new Date(Date.now() + days * DAY * 1000);
 
+// A login that was not used yet.
+const aLogin = (ticketId = `login:${randomUUID()}`) => ({ ticketId, expiresAt: inDays(1) });
+
 function newLink(userId: string, overrides: { site?: string; email?: string; id?: string; expires?: Date } = {}) {
   return {
     user: { id: userId, email: overrides.email ?? `${userId}@example.com`, site: overrides.site ?? "de-DE" },
@@ -39,14 +42,14 @@ function storeTests(setup: () => Harness) {
 
   async function linked(userId: string, overrides: Parameters<typeof newLink>[1] = {}): Promise<string> {
     const link = newLink(userId, overrides);
-    await store.link(link);
+    await store.link(link, aLogin());
     return link.connection.id;
   }
 
   describe("users and connections", () => {
     it("links a new user", async () => {
       const link = newLink("anna");
-      expect(await store.link(link)).toEqual(link.user);
+      expect(await store.link(link, aLogin())).toEqual(link.user);
       const connection = await store.getConnection("anna", link.connection.id);
       expect(connection).toMatchObject({ ...link.connection, userId: "anna", site: "de-DE", expired: false, lastUsedAt: null });
       expect(Math.abs((connection?.createdAt.getTime() ?? 0) - Date.now())).toBeLessThan(5_000);
@@ -55,7 +58,7 @@ function storeTests(setup: () => Harness) {
     it("keeps the site and the other connections of a returning user and updates the email", async () => {
       const first = await linked("anna", { site: "de-AT" });
       const second = newLink("anna", { site: "en-GB", email: "new@example.com" });
-      expect(await store.link(second)).toEqual({ id: "anna", email: "new@example.com", site: "de-AT" });
+      expect(await store.link(second, aLogin())).toEqual({ id: "anna", email: "new@example.com", site: "de-AT" });
       const account = await store.getAccount("anna");
       expect(account).toMatchObject({ email: "new@example.com", site: "de-AT" });
       expect(account?.connections.map((c) => c.id).sort()).toEqual([first, second.connection.id].sort());
@@ -63,8 +66,8 @@ function storeTests(setup: () => Harness) {
 
     it("links once when the same link is saved twice", async () => {
       const link = newLink("anna");
-      await store.link(link);
-      await store.link(link);
+      await store.link(link, aLogin());
+      await store.link(link, aLogin());
       expect((await store.getAccount("anna"))?.connections).toHaveLength(1);
     });
 
@@ -75,7 +78,7 @@ function storeTests(setup: () => Harness) {
 
     it("knows nothing about a stranger", async () => {
       expect(await store.getAccount("nobody")).toBeNull();
-      expect(await store.updateEmail("nobody", "x@example.com")).toBe(false);
+      expect(await store.updateEmail("nobody", "x@example.com", aLogin())).toBe("unknown");
       expect(await store.setSite("nobody", "de-AT")).toBe(false);
       await store.deleteUser("nobody");
     });
@@ -106,7 +109,7 @@ function storeTests(setup: () => Harness) {
         expect(await store.getConnection(user, connection)).toBeNull();
         expect(await store.useConnection(user, connection)).toBeNull();
         expect(await store.disconnect(user, connection)).toBe(false);
-        expect(await store.renewConnection(user, connection, "x@example.com", tokens)).toBe(false);
+        expect(await store.renewConnection(user, connection, "x@example.com", tokens, aLogin())).toBe(false);
         expect(await store.takeLease(user, connection, "owner")).toEqual({ status: "gone" });
         expect(await store.saveTokens(user, connection, "owner", tokens)).toBe(false);
         expect(await store.markExpired(user, connection, "owner")).toBe(false);
@@ -197,7 +200,7 @@ function storeTests(setup: () => Harness) {
       const id = await linked("anna", { expires: inDays(-1) });
       expect((await store.getConnection("anna", id))?.expired).toBe(true);
       await store.takeLease("anna", id, "a");
-      expect(await store.renewConnection("anna", id, "new@example.com", fresh)).toBe(true);
+      expect(await store.renewConnection("anna", id, "new@example.com", fresh, aLogin())).toBe(true);
       expect(await store.saveTokens("anna", id, "a", { tokens: "old login", refreshExpiresAt: inDays(1) })).toBe(false);
       expect(await store.getConnection("anna", id)).toMatchObject({ ...fresh, expired: false });
       expect((await store.getAccount("anna"))?.email).toBe("new@example.com");
@@ -260,6 +263,30 @@ function storeTests(setup: () => Harness) {
     });
   });
 
+  describe("a login", () => {
+    const fresh = { tokens: "encrypted-2", refreshExpiresAt: inDays(30) };
+
+    it("saves one connection, also when it arrives several times at once", async () => {
+      const results = await Promise.all(Array.from({ length: 8 }, () => store.link(newLink("anna"), aLogin("login:1"))));
+      expect(results.filter(Boolean)).toHaveLength(1);
+      expect((await store.getAccount("anna"))?.connections).toHaveLength(1);
+      expect(await store.isTicketUsed("login:1")).toBe(true);
+    });
+
+    it("changes nothing when it was used before, whatever it was for", async () => {
+      const id = await linked("anna");
+      await store.useTicket("login:1", inDays(1));
+      const used = aLogin("login:1");
+      expect(await store.link(newLink("anna", { email: "x@example.com" }), used)).toBeNull();
+      expect(await store.link(newLink("ben"), used)).toBeNull();
+      expect(await store.renewConnection("anna", id, "x@example.com", fresh, used)).toBe(false);
+      expect(await store.updateEmail("anna", "x@example.com", used)).toBe("used");
+      expect(await store.getAccount("anna")).toMatchObject({ email: "anna@example.com", connections: [{ id }] });
+      expect(await store.getConnection("anna", id)).toMatchObject({ tokens: "encrypted-1" });
+      expect(await store.getAccount("ben")).toBeNull();
+    });
+  });
+
   describe("cleanup", () => {
     it("removes only what is out of date", async () => {
       await linked("gone", { expires: inDays(1) });
@@ -273,8 +300,8 @@ function storeTests(setup: () => Harness) {
       await advance(32 * DAY);
       await store.recordAttempt({ emailHash: "e", ipHash: "i" });
       await store.useTicket("new", inDays(40));
-      await store.link(newLink("carl", { expires: inDays(60) }));
-      expect(await store.cleanUp()).toEqual({ attempts: 1, tickets: 1, connections: 1, users: 2 });
+      await store.link(newLink("carl", { expires: inDays(60) }), { ticketId: "carl", expiresAt: inDays(40) });
+      expect(await store.cleanUp()).toEqual({ attempts: 1, tickets: 4, connections: 1, users: 2 });
       expect(await store.getAccount("gone")).toBeNull();
       expect(await store.getAccount("ben")).toBeNull();
       expect(await store.getConnection("anna", kept)).toMatchObject({ expired: true });
@@ -286,7 +313,7 @@ function storeTests(setup: () => Harness) {
       const id = await linked("anna");
       await store.disconnect("anna", id);
       await advance(2 * DAY);
-      await store.updateEmail("anna", "new@example.com");
+      expect(await store.updateEmail("anna", "new@example.com", aLogin())).toBe("updated");
       expect((await store.cleanUp()).users).toBe(0);
     });
   });
@@ -343,14 +370,15 @@ describe.skipIf(!testDatabaseUrl)("in Postgres", () => {
     const link = newLink("anna");
     const id = link.connection.id;
     const fresh = { tokens: "encrypted-2", refreshExpiresAt: inDays(30) };
-    await store.link(link);
+    expect(await store.link(link, aLogin())).toEqual(link.user);
     expect((await store.getAccount("anna"))?.connections).toHaveLength(1);
     expect(await store.setSite("anna", "de-AT")).toBe(true);
     expect((await store.takeLease("anna", id, "a")).status).toBe("taken");
     expect(await store.saveTokens("anna", id, "a", fresh)).toBe(true);
     expect(await store.markExpired("anna", id, "a")).toBe(true);
     await store.releaseLease("anna", id, "a");
-    expect(await store.renewConnection("anna", id, "new@example.com", fresh)).toBe(true);
+    expect(await store.renewConnection("anna", id, "new@example.com", fresh, aLogin())).toBe(true);
+    expect(await store.updateEmail("anna", "new@example.com", aLogin())).toBe("updated");
     expect(await store.useTicket("t1", inDays(1))).toBe(true);
     expect(await store.recordAttempt({ emailHash: "e", ipHash: "i" })).toEqual({ allowed: true });
     expect((await db.pool.query("SELECT 1 FROM login_attempts")).rows).toHaveLength(1);
@@ -359,10 +387,20 @@ describe.skipIf(!testDatabaseUrl)("in Postgres", () => {
     expect(await store.getAccount("anna")).toBeNull();
   }, 20_000);
 
+  it("does not mark a login as used when it cannot be saved", async () => {
+    const store = postgresStore(executor);
+    const link = newLink("anna");
+    // Postgres refuses this character.
+    const broken = { ...link, connection: { ...link.connection, clientName: "a\u0000" } };
+    await expect(store.link(broken, aLogin("login:1"))).rejects.toMatchObject({ code: "22021" });
+    expect(await store.isTicketUsed("login:1")).toBe(false);
+    expect(await store.link(link, aLogin("login:1"))).toEqual(link.user);
+  });
+
   it("does not delete a user who logs in while the cleanup runs", async () => {
     const store = postgresStore(executor);
     const first = newLink("anna");
-    await store.link(first);
+    await store.link(first, aLogin());
     await store.disconnect("anna", first.connection.id);
     await db.pool.query("UPDATE users SET updated_at = now() - interval '2 days'");
     const login = await db.pool.connect();
@@ -376,6 +414,19 @@ describe.skipIf(!testDatabaseUrl)("in Postgres", () => {
     expect((await cleanup).users).toBe(0);
     expect(await store.getConnection("anna", "c")).not.toBeNull();
   });
+
+  it("repeats the transaction that Postgres ended because of a deadlock", async () => {
+    await postgresStore(executor).link(newLink("anna"), aLogin());
+    await postgresStore(executor).link(newLink("ben"), aLogin());
+    const change = (id: string) => ({ text: "UPDATE users SET site = site || '+' WHERE id = $1", params: [id] });
+    const pause = { text: "SELECT pg_sleep(0.3)" };
+    await Promise.all([
+      new Database(executor).transaction([change("anna"), pause, change("ben")]),
+      new Database(executor).transaction([change("ben"), pause, change("anna")]),
+    ]);
+    // The ended one left nothing behind, so each change counts once.
+    expect((await db.pool.query("SELECT site FROM users")).rows).toEqual([{ site: "de-DE++" }, { site: "de-DE++" }]);
+  }, 20_000);
 
   it("passes an SQL error on without repeating it", async () => {
     let calls = 0;

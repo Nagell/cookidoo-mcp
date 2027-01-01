@@ -94,7 +94,7 @@ What Google also did, and what replaces it:
 - `users`: `id` (Cookidoo account id, primary key), `email`, `site`, `created_at`, `updated_at`
 - `connections`: `id`, `user_id` (foreign key, `ON DELETE CASCADE`), `client_name`, `tokens` (encrypted), `refresh_expires_at`, `lease_owner`, `lease_until`, `created_at`, `last_used_at`
 - `login_attempts`: `id` (so a repeated insert counts once), `email_hash`, `ip_hash`, `at`. Both hashes are keyed hashes. Deleting an account does not remove them, or it would reset the limits.
-- `used_tickets`: `id`, `use_id` (so a repeated query recognises its own use), `expires_at`; removed after expiry. Finished logins are remembered here too (D11)
+- `used_tickets`: `id`, `use_id` (so a repeated query recognises its own use), `expires_at`; removed after expiry. Finished logins are remembered here too (D11), and so are authorization codes, by a random id: a code works once. It is marked only after the client, redirect address and PKCE checks, so a stranger who saw a code cannot use it up
 
 A site is a pair of country and locale, because Cookidoo's addresses need both to fit (`cookidoo.de` with `de-DE`, `cookidoo.co.uk` with `en-GB`). Storing them separately would allow pairs that Cookidoo refuses. The site also selects the label language. The list starts with Germany, Austria, Switzerland (German) and the United Kingdom; others are added once login, create and read were tested there. One token works on all four, so the site is a setting of the user and can change without a new login.
 
@@ -106,10 +106,10 @@ All queries go through one wrapper:
 
 - One request may wait 15 seconds in total for the database, over all its queries. A query gets up to 4 seconds per attempt and up to 3 attempts with a short, growing, random pause. That is far more than the documented wake-up time.
 - The function ends after 60 seconds, and a Cookidoo call may take 20, an image upload 30. A refresh therefore only starts when at least 25 seconds are left, enough for the refresh and for saving; otherwise the tool asks to try again.
-- Only connection errors, timeouts and 5xx are retried. An SQL error or a 402 (limit reached) is not.
+- Only connection errors, timeouts, 5xx and transactions that Postgres ended because of another one (deadlock, serialization failure) are retried. Any other SQL error or a 402 (limit reached) is not.
 - Every write is safe to repeat: inserts carry an id made by the server, updates set absolute values, and a lease names its owner.
 - If the database stays away, the page or tool says that the service is temporarily unavailable. No token is refreshed without a place to save it.
-- **An outage must not look like a sign-out.** `/mcp` looks up the connection on every request. If that lookup fails, it answers 503, never 401, and `/token` answers 503 `temporarily_unavailable`, never `invalid_grant`. Otherwise the AI client would drop a working connection, and its key with it.
+- **An outage must not look like a sign-out.** `/mcp` looks up the connection on every `POST`. If that lookup fails, it answers 503, never 401, and `/token` answers 503 `temporarily_unavailable`, never `invalid_grant`. Otherwise the AI client would drop a working connection, and its key with it.
 - If attempts cannot be counted, no login is sent to Cookidoo.
 - All steps of a Cookidoo login together may take 35 seconds, and the introspection and a revocation 4 seconds each, so that a login with a sleeping database still ends within the 60 seconds.
 
@@ -117,13 +117,13 @@ All queries go through one wrapper:
 
 The Cookidoo refresh token rotates, so two instances must not refresh with the same one. An instance takes a 60-second lease with one conditional `UPDATE` (free, expired, or already its own). That is the longest a function can run, so a lease never ends while its owner is still working; a refresh and its save can take more than 30 seconds in the worst case. Without the lease, an instance reads the row again for up to 20 seconds and then asks to try again. This is waiting for a working database and does not count toward the 15 seconds in D5. New tokens are saved before they are used.
 
-The order after a refresh: save the new tokens with an end 30 days from now, ask for the exact end, save again. The old refresh token is dead by then, so nothing may stand between the answer and the first save. After a login it is the other way round (ask, then save once), because there the user simply logs in again if something goes wrong.
+The order after a refresh: save the new tokens with an end 30 days from now, ask for the exact end, save again. The old refresh token is dead by then, so nothing may stand between the answer and the first save. After a login it is the other way round (ask, then save once), because there the user simply logs in again if something goes wrong. If the database stops answering while a login is saved, its tokens are not revoked either, for the reason below.
 
 The user has to log in again if an instance dies between refresh and save, or if Cookidoo's answer to a refresh is lost after it replaced the token. If the connection was deleted in the meantime, the new token is revoked instead of saved. If the database stops answering during the save, nobody knows whether the tokens were saved, and they are not revoked: either the connection goes on with them, or no copy is left.
 
 `refresh_expires_at` comes from introspection. If that fails, the refresh still counts and the value is set to 30 days from now.
 
-A timeout or 5xx from Cookidoo keeps the stored tokens. After a refusal, the server reads the row once more: if another instance has saved newer tokens, it uses those. Only otherwise is the connection marked as expired.
+Only `invalid_grant` counts as a refusal. A timeout, a 5xx or a 400 or 401 without this code, for example the page of a proxy or bot check, keeps the stored tokens. After a refusal, the server reads the row once more: if another instance has saved newer tokens, it uses those. Only otherwise is the connection marked as expired.
 
 ### D7. Links from the chat to the account page
 
@@ -140,7 +140,9 @@ Without a ticket (the user typed `/account`), the page goes to `/account/login`,
 
 ### D8. Login limits
 
-The form is public and could be used to try stolen Cookidoo passwords. Attempts are counted in the database before Cookidoo is contacted: 5 per email and 10 per IP address in 15 minutes, and 100 per hour for the whole server. Successful logins count too. The server-wide limit protects the server from being blocked by Cookidoo, at the price that an attacker can use it up and stop new logins for a while. Existing connections keep working.
+The form is public and could be used to try stolen Cookidoo passwords. Attempts are counted in the database before Cookidoo is contacted: 5 per email and 10 per IP address in 15 minutes, and 100 per hour for the whole server. Successful logins count too. The server-wide limit protects the server from being blocked by Cookidoo, at the price that an attacker can use it up and stop new logins for a while. In the same way, anyone can block new logins for one email address for 15 minutes with 5 attempts. Existing connections keep working in both cases.
+
+Different ways to write one address (upper case, wide letters, spaces around it) count as one. Input without the shape of an email is refused before it is counted.
 
 The IP address is the last entry of `x-forwarded-for`, which Vercel overwrites, so a client cannot choose it. IPv6 addresses are counted per `/64`, because one customer usually has that many.
 
@@ -161,7 +163,7 @@ The login page and the settings page are static files in `public/`, made by `add
 - `/authorize` checks the client as today, creates a random id `r`, seals the request into the cookie `login_<r>` (`HttpOnly`, `SameSite=Strict`, path `/login`, 10 minutes) and redirects to `/login/?r=<r>`. One cookie per login keeps two open tabs apart. `/account` uses the same way with the purpose `account` or `renew`.
 - `GET` only reads the cookie. It does not touch the database, so the page opens at once even if the database sleeps.
 - `POST` needs the cookie, `Content-Type: application/json` and an `Origin` of this server, which other sites cannot send together. A request without them gets 403, 415 or, above 16 KB, 413. After a successful login the cookie is deleted.
-- A login works once. Deleting the cookie does not stop a copy of it, so `r` is also marked as used in the database, but only after Cookidoo accepted the login: after a wrong password or the wrong account the user can try again. `POST` looks before it contacts Cookidoo, and of two submissions at the same time only one wins. `GET` cannot see this, because it does not ask the database; it only shows the form.
+- A login works once. Deleting the cookie does not stop a copy of it, so `r` is also marked as used in the database, but only after Cookidoo accepted the login, and in the same transaction that saves it: after a wrong password, the wrong account or a failed save the user can try again. `POST` looks before it contacts Cookidoo, and of two submissions at the same time only one wins. `GET` cannot see this, because it does not ask the database; it only shows the form.
 - Each purpose has its own fields in the sealed cookie. One with the purpose `account` or `renew` names no client, so it can never lead to a code.
 - A request too long for a cookie (4096 bytes) goes back to the client with `invalid_request`, because browsers would drop the cookie without a word.
 - `target` comes from the redirect address. The client's own name is not passed on, because anyone can register with any name.
@@ -200,7 +202,7 @@ Open until a real test: which ChatGPT plans may use tools that write. OpenAI's d
 - **Vorwerk's terms** may not allow this, and a public instance is easier to notice than a private one.
 - **A new login is needed** after 30 days without use, and at the latest after 90 days (D2).
 - **A sign-in link sent by someone else** could connect the victim's Cookidoo account to the sender's AI client, if that client does not check who started the sign-in. Only Claude's, ChatGPT's and local addresses are allowed as targets, and the login page shows the target, but this rests partly on these clients.
-- **Neon's free plan can run out.** 100 compute hours are 400 hours at the smallest size, and a month has about 720. Every request keeps the database awake for 5 more minutes, so steady use, or a stranger sending one login every few minutes, can stop the server for everyone until the next month. Normal use is far below that, so the owner accepts this. The compute size is fixed at the minimum.
+- **Neon's free plan can run out.** 100 compute hours are 400 hours at the smallest size, and a month has about 720. Every request keeps the database awake for 5 more minutes, so steady use, or a stranger sending one login every few minutes, can stop the server for everyone until the next month. Normal use is far below that, so the owner accepts this. An idle AI client costs nothing: `/mcp` answers `GET` and `DELETE` with 405 before it asks the database, because clients would reopen an event stream after every cut and never let the database pause. The compute size is fixed at the minimum.
 - **Shared image search.** All users share Openverse's anonymous limit (reported as 200 searches a day). When it is used up, `find_image` fails and recipes still work.
 - **No way to block one person** except by changing the code. Accepted by the owner for now.
 - **Accounts without a password** (social login, if Cookidoo offers it) cannot be linked.

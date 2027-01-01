@@ -69,9 +69,17 @@ export function fakeAccountStore() {
     return keys.length;
   };
 
+  // True for the first use only.
+  const use = (ticketId: string, expiresAt: Date) => {
+    if (tickets.has(ticketId)) return false;
+    tickets.set(ticketId, expiresAt.getTime());
+    return true;
+  };
+
   const store: AccountStore = {
-    async link({ user, connection }) {
+    async link({ user, connection }, login) {
       check();
+      if (!use(login.ticketId, login.expiresAt)) return null;
       const row: UserRow = { id: user.id, email: user.email, site: users.get(user.id)?.site ?? user.site, updatedAt: now() };
       users.set(user.id, row);
       if (!connections.has(connection.id)) {
@@ -79,11 +87,12 @@ export function fakeAccountStore() {
       }
       return toUser(row);
     },
-    async updateEmail(userId, email) {
+    async updateEmail(userId, email, login) {
       check();
+      if (!use(login.ticketId, login.expiresAt)) return "used";
       const row = users.get(userId);
       if (row) Object.assign(row, { email, updatedAt: now() });
-      return row !== undefined;
+      return row ? "updated" : "unknown";
     },
     async getAccount(userId) {
       check();
@@ -116,8 +125,9 @@ export function fakeAccountStore() {
       const row = find(userId, connectionId);
       return row ? toConnection(row) : null;
     },
-    async renewConnection(userId, connectionId, email, tokens) {
+    async renewConnection(userId, connectionId, email, tokens, login) {
       check();
+      if (!use(login.ticketId, login.expiresAt)) return false;
       const row = find(userId, connectionId);
       const user = users.get(userId);
       if (!row || !user) return false;
@@ -171,9 +181,7 @@ export function fakeAccountStore() {
     },
     async useTicket(ticketId, expiresAt) {
       check();
-      if (tickets.has(ticketId)) return false;
-      tickets.set(ticketId, expiresAt.getTime());
-      return true;
+      return use(ticketId, expiresAt);
     },
     async isTicketUsed(ticketId) {
       check();

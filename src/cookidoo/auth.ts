@@ -81,18 +81,15 @@ export function readTokens(json: Record<string, unknown>, stage: LoginStage, pre
 }
 
 // New tokens for a refresh token, which Cookidoo replaces: save them before using them.
-// RefreshRefusedError means the refresh token is dead. Any other error (timeout, 5xx, a bot
-// check) says nothing about it, so the caller keeps its tokens.
+// RefreshRefusedError means the refresh token is dead, and only invalid_grant says that. Any other
+// error (timeout, 5xx, a 400 page of a proxy or bot check, invalid_client) says nothing about
+// the user's login, so the caller keeps its tokens.
 export async function refreshTokens(oidc: OidcEndpoints, refreshToken: string): Promise<Tokens> {
   const answer = await postForm(oidc.token, { grant_type: "refresh_token", refresh_token: refreshToken }, "refresh", "The token refresh");
   if (answer.ok) return readTokens(answer.json(), "refresh", refreshToken);
-  if (answer.status === 400 || answer.status === 401) {
-    // Another code, such as invalid_client, is about this server and not about the user's login.
-    const code = errorCode(answer.json);
-    if (code === undefined || code === "invalid_grant") throw new RefreshRefusedError(answer.status);
-    throw new CookidooError("refresh", answer.status, `Token refresh failed (${code})`);
-  }
-  throw new CookidooError("refresh", answer.status, "Token refresh failed");
+  const code = errorCode(answer.json);
+  if (code === "invalid_grant" && (answer.status === 400 || answer.status === 401)) throw new RefreshRefusedError(answer.status);
+  throw new CookidooError("refresh", answer.status, `Token refresh failed${code ? ` (${code})` : ""}`);
 }
 
 // Ends a refresh token at Cookidoo. Access tokens already issued work until they expire.

@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
+import type { LoginUse } from "../../accounts/store.js";
 import { accessSchema } from "../../auth/access.js";
 import { seal, unseal } from "../../auth/tokens.js";
 import type { ServerConfig } from "../../config/env.js";
@@ -36,10 +37,7 @@ const loginSchema = z.discriminatedUnion("purpose", [
 
 export type Login = z.infer<typeof loginSchema>;
 
-export interface LoginRequest {
-  // For AccountStore.useTicket: a login works only once.
-  ticketId: string;
-  expiresAt: Date;
+export interface LoginRequest extends LoginUse {
   login: Login;
 }
 

@@ -131,7 +131,7 @@ Errors on this page use the texts for `unavailable` and "anything else" below.
 
 | `error` | Deutsch | English |
 | --- | --- | --- |
-| `invalid_input` | Bitte fülle alle Felder aus. | Please fill in all fields. |
+| `invalid_input` | Bitte fülle alle Felder aus und prüfe die E-Mail-Adresse. | Please fill in all fields and check the email address. |
 | `invalid_credentials` | Cookidoo hat E-Mail oder Passwort nicht angenommen. | Cookidoo did not accept the email or password. |
 | `nothing_stored` | Für dieses Konto ist hier nichts gespeichert. | Nothing is stored here for this account. |
 | `different_account` | Das ist ein anderes Cookidoo-Konto. Bitte nimm das Konto, mit dem du verbunden warst. | This is a different Cookidoo account. Please use the one you were connected with. |

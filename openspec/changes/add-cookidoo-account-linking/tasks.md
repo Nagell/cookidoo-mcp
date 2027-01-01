@@ -38,6 +38,7 @@
 - [x] 5.7 Connect image downloads to the checked address (scan finding s4-5), without a new dependency if possible
 - [ ] 5.8 Info page at `/` in the new look with the files in `/ui/` (needs `add-login-page`), checked on desktop and phone size
 - [ ] 5.9 When `add-login-page` is merged: run both real pages against this server with a simulated Cookidoo: all three login purposes and every action on the settings page
+- [x] 5.10 Findings of the review: 405 for `GET` and `DELETE` on `/mcp`, limits for images and recipes, only `invalid_grant` ends a login, a login is used up only when it is saved, codes work once, deadlocks are repeated, one count per email address
 
 ## 6. Docs
 

@@ -25,7 +25,7 @@ describe("the daily job", () => {
     db.advance(61 * DAY);
     const res = await run(app, `Bearer ${CRON_SECRET}`);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ deleted: { attempts: 1, tickets: 1, connections: 1, users: 1 } });
+    expect(await res.json()).toEqual({ deleted: { attempts: 1, tickets: 2, connections: 1, users: 1 } });
     expect([db.users.size, db.connections.size]).toEqual([0, 0]);
   });
 

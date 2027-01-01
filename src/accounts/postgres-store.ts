@@ -3,7 +3,7 @@
 // after the write (see Database).
 
 import { randomUUID } from "node:crypto";
-import { Database, type Row, type SqlExecutor } from "./database.js";
+import { Database, type Row, type SqlExecutor, type Statement } from "./database.js";
 import {
   ATTEMPTS_KEPT_SECONDS,
   EMPTY_USER_GRACE_SECONDS,
@@ -23,6 +23,17 @@ const ATTEMPTS_LOCK = 7_265_002;
 const INFO_COLUMNS = "c.id, c.client_name, c.created_at, c.last_used_at, c.refresh_expires_at <= now() AS expired";
 const CONNECTION_COLUMNS = `${INFO_COLUMNS}, c.user_id, c.tokens, c.refresh_expires_at, u.site`;
 const SELECT_CONNECTION = `SELECT ${CONNECTION_COLUMNS} FROM connections c JOIN users u ON u.id = c.user_id WHERE c.id = $1 AND c.user_id = $2`;
+
+// Marks a ticket as used. Every use has its own id, and the first one stays in the row. So a
+// repeated query after a lost answer still counts as the first use.
+const useStatement = (ticketId: string, useId: string, expiresAt: Date): Statement => ({
+  text: `INSERT INTO used_tickets (id, use_id, expires_at) VALUES ($1, $2, $3)
+    ON CONFLICT (id) DO UPDATE SET use_id = used_tickets.use_id RETURNING use_id`,
+  params: [ticketId, useId, expiresAt],
+});
+// For the statements after it in the same transaction: true only for the first use. Another
+// transaction with the same ticket waits at useStatement until this one has ended.
+const isFirstUse = (ticketId: string, useId: string) => `EXISTS (SELECT 1 FROM used_tickets WHERE id = ${ticketId} AND use_id = ${useId})`;
 
 function toUser(row: Row): User {
   return { id: String(row.id), email: String(row.email), site: String(row.site) };
@@ -60,28 +71,37 @@ export function postgresStore(executor: SqlExecutor, budgetMs?: number): Account
   return {
     getConnection,
 
-    async link({ user, connection }) {
-      const [users] = await db.transaction([
+    async link({ user, connection }, { ticketId, expiresAt }) {
+      const useId = randomUUID();
+      const [, users] = await db.transaction([
+        useStatement(ticketId, useId, expiresAt),
         {
-          text: `INSERT INTO users (id, email, site) VALUES ($1, $2, $3)
+          text: `INSERT INTO users (id, email, site) SELECT $1, $2, $3 WHERE ${isFirstUse("$4", "$5")}
             ON CONFLICT (id) DO UPDATE SET email = excluded.email, updated_at = now()
             RETURNING id, email, site`,
-          params: [user.id, user.email, user.site],
+          params: [user.id, user.email, user.site, ticketId, useId],
         },
         {
           text: `INSERT INTO connections (id, user_id, client_name, tokens, refresh_expires_at)
-            VALUES ($1, $2, $3, $4, $5) ON CONFLICT (id) DO NOTHING`,
-          params: [connection.id, user.id, connection.clientName, connection.tokens, connection.refreshExpiresAt],
+            SELECT $1, $2, $3, $4, $5::timestamptz WHERE ${isFirstUse("$6", "$7")} ON CONFLICT (id) DO NOTHING`,
+          params: [connection.id, user.id, connection.clientName, connection.tokens, connection.refreshExpiresAt, ticketId, useId],
         },
       ]);
       const [row] = users ?? [];
-      if (!row) throw new Error("The user was not saved");
-      return toUser(row);
+      return row ? toUser(row) : null;
     },
 
-    async updateEmail(userId, email) {
-      const rows = await db.query("UPDATE users SET email = $2, updated_at = now() WHERE id = $1 RETURNING id", [userId, email]);
-      return rows.length > 0;
+    async updateEmail(userId, email, { ticketId, expiresAt }) {
+      const useId = randomUUID();
+      const [used, updated] = await db.transaction([
+        useStatement(ticketId, useId, expiresAt),
+        {
+          text: `UPDATE users SET email = $2, updated_at = now() WHERE id = $1 AND ${isFirstUse("$3", "$4")} RETURNING id`,
+          params: [userId, email, ticketId, useId],
+        },
+      ]);
+      if (used?.[0]?.use_id !== useId) return "used";
+      return (updated ?? []).length > 0 ? "updated" : "unknown";
     },
 
     async getAccount(userId) {
@@ -118,17 +138,19 @@ export function postgresStore(executor: SqlExecutor, budgetMs?: number): Account
       return row ? toConnection(row) : null;
     },
 
-    async renewConnection(userId, connectionId, email, { tokens, refreshExpiresAt }) {
-      const [renewed] = await db.transaction([
+    async renewConnection(userId, connectionId, email, { tokens, refreshExpiresAt }, { ticketId, expiresAt }) {
+      const useId = randomUUID();
+      const [, renewed] = await db.transaction([
+        useStatement(ticketId, useId, expiresAt),
         {
           text: `UPDATE connections SET tokens = $3, refresh_expires_at = $4, lease_owner = NULL, lease_until = NULL
-            WHERE id = $1 AND user_id = $2 RETURNING id`,
-          params: [connectionId, userId, tokens, refreshExpiresAt],
+            WHERE id = $1 AND user_id = $2 AND ${isFirstUse("$5", "$6")} RETURNING id`,
+          params: [connectionId, userId, tokens, refreshExpiresAt, ticketId, useId],
         },
         {
           text: `UPDATE users SET email = $3, updated_at = now()
-            WHERE id = $2 AND EXISTS (SELECT 1 FROM connections WHERE id = $1 AND user_id = $2)`,
-          params: [connectionId, userId, email],
+            WHERE id = $2 AND EXISTS (SELECT 1 FROM connections WHERE id = $1 AND user_id = $2) AND ${isFirstUse("$4", "$5")}`,
+          params: [connectionId, userId, email, ticketId, useId],
         },
       ]);
       return (renewed ?? []).length > 0;
@@ -217,16 +239,10 @@ export function postgresStore(executor: SqlExecutor, budgetMs?: number): Account
       return { allowed: false, retryAfterSeconds: Math.max(1, Number(row?.retry_after ?? 1)) };
     },
 
-    // Every use has its own id, and the first one stays in the row. So a repeated query
-    // after a lost answer still counts as the first use.
     async useTicket(ticketId, expiresAt) {
       const useId = randomUUID();
-      const [row] = await db.query(
-        `INSERT INTO used_tickets (id, use_id, expires_at) VALUES ($1, $2, $3)
-          ON CONFLICT (id) DO UPDATE SET use_id = used_tickets.use_id RETURNING use_id`,
-        [ticketId, useId, expiresAt],
-      );
-      return row?.use_id === useId;
+      const [rows] = await db.transaction([useStatement(ticketId, useId, expiresAt)]);
+      return rows?.[0]?.use_id === useId;
     },
 
     async isTicketUsed(ticketId) {

@@ -68,6 +68,8 @@ describe("Database", () => {
     ["a 5xx", new Error("Server error (HTTP status 503): starting")],
     ["a lost connection", sqlError("08006")],
     ["a starting server", sqlError("57P03")],
+    ["a deadlock", sqlError("40P01")],
+    ["a serialization failure", sqlError("40001")],
   ])("repeats after %s, at most 3 times", async (_name, error) => {
     const recovering = executor(fails(error), fails(error), answers);
     expect((await settle(new Database(recovering.sql).query("SELECT 1"))).value).toEqual([{ ok: true }]);

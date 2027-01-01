@@ -41,6 +41,8 @@ function kindOf(error: unknown): ErrorKind {
   if (typeof code === "string" && SQLSTATE.test(code)) {
     // Connection lost, server shutting down or starting, too many connections.
     if (code.startsWith("08") || /^57P0[123]$/.test(code) || code === "53300") return "retry";
+    // Ended by Postgres in favour of another transaction, and undone completely.
+    if (code === "40P01" || code === "40001") return "retry";
     // Out of resources (Neon's plan limits too) or an internal error of the database.
     if (code.startsWith("53") || code.startsWith("XX")) return "unavailable";
     return "sql";

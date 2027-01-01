@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DatabaseUnavailableError } from "../../accounts/database.js";
 import { deriveKeys, seal, sign, unseal } from "../../auth/tokens.js";
 import { fakeCookidoo } from "../../../test/support/fake-cookidoo.js";
 import { authorizePath, BASE, Browser, CALLBACK, clientId, codeFor, connect, mcp, register, testApp, token, verifier, type App } from "../../../test/support/test-app.js";
@@ -151,6 +152,28 @@ describe("authorization code", () => {
       expect(res.status).toBe(400);
       expect(await res.json(), JSON.stringify(wrong)).toMatchObject({ error: "invalid_grant" });
     }
+    expect((await exchange(app, id, code)).status).toBe(200);
+  });
+
+  it("works once, also when it arrives several times at once", async () => {
+    const { app, browser } = setup();
+    const id = await clientId(app);
+    const code = await codeFor(browser, id);
+    const results = await Promise.all([1, 2, 3].map(() => exchange(app, id, code)));
+    expect(results.map((r) => r.status).sort()).toEqual([200, 400, 400]);
+    expect(await (await exchange(app, id, code)).json()).toMatchObject({ error: "invalid_grant" });
+    // Another code of the same client is not affected.
+    expect((await exchange(app, id, await codeFor(browser, id))).status).toBe(200);
+  });
+
+  it("stays good when the database goes away before it is marked as used", async () => {
+    const { app, browser, db } = setup();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const id = await clientId(app);
+    const code = await codeFor(browser, id);
+    vi.spyOn(db.store, "useTicket").mockRejectedValueOnce(new DatabaseUnavailableError());
+    const res = await exchange(app, id, code);
+    expect([res.status, await res.json()]).toEqual([503, { error: "temporarily_unavailable" }]);
     expect((await exchange(app, id, code)).status).toBe(200);
   });
 

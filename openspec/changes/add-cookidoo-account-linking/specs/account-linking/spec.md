@@ -19,6 +19,14 @@ The server SHALL let anyone link their Cookidoo account on its own page, without
 - **WHEN** a user submits the form more than 5 times for one email, or 10 times from one IP address (for IPv6, one `/64` network) within 15 minutes, or all users together more than 100 times within an hour, on any instance
 - **THEN** the server refuses further attempts without contacting Cookidoo
 
+#### Scenario: Same address written differently
+- **WHEN** attempts for one email differ only in case, surrounding spaces or compatibility characters such as wide letters
+- **THEN** they count as attempts for the same email
+
+#### Scenario: Not an email
+- **WHEN** the submitted email has no name, `@` or domain
+- **THEN** the server answers `invalid_input`, counts no attempt and sends nothing to Cookidoo
+
 ### Requirement: Login endpoint
 `/login/session` SHALL answer the login page exactly as written in `docs/login-contract.md`.
 
@@ -33,6 +41,14 @@ The server SHALL let anyone link their Cookidoo account on its own page, without
 #### Scenario: Same login submitted twice
 - **WHEN** one login is submitted twice at the same time and Cookidoo accepts both
 - **THEN** only one leads on, and the tokens of the other are revoked
+
+#### Scenario: Login could not be saved
+- **WHEN** Cookidoo accepts the login but saving it fails
+- **THEN** the login does not count as used, and the user can send the form again
+
+#### Scenario: Unknown whether the login was saved
+- **WHEN** the database stops answering while the login is saved
+- **THEN** the server answers `unavailable` and does not revoke the new tokens, because they may be stored. If they were, sending the form again gets `request_expired`
 
 #### Scenario: Request from another site
 - **WHEN** a submission has a foreign or missing `Origin` or is not JSON

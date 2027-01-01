@@ -20,7 +20,7 @@ The server SHALL authenticate to Cookidoo using the same flow as the Cookidoo mo
 - **THEN** exactly one refresh runs, and the others use its result or ask to try again after 20 seconds; a rotated refresh token replaces the old one, and a response without one keeps the old one
 
 #### Scenario: Refresh rejected
-- **WHEN** Cookidoo refuses the refresh token and no newer tokens were saved meanwhile
+- **WHEN** Cookidoo refuses the refresh token with `invalid_grant` and no newer tokens were saved meanwhile
 - **THEN** the tool returns an error that asks the user to log in again and carries a link to `/account` with a ticket, and no login is attempted
 
 #### Scenario: Refresh lost to another instance
@@ -28,7 +28,7 @@ The server SHALL authenticate to Cookidoo using the same flow as the Cookidoo mo
 - **THEN** the server uses the newer stored tokens and the user notices nothing
 
 #### Scenario: Cookidoo unreachable during refresh
-- **WHEN** the refresh times out or Cookidoo answers 5xx
+- **WHEN** the refresh times out, Cookidoo answers 5xx, or any answer, also a 400 or 401, comes without `invalid_grant`
 - **THEN** the stored tokens are kept and the call fails with the stage that failed
 
 #### Scenario: Login blocked
