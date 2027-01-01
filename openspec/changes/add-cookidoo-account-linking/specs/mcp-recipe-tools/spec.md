@@ -14,7 +14,6 @@ The MCP server SHALL expose exactly `create_recipe`, `update_recipe`, `get_recip
 - **WHEN** Claude lists tools
 - **THEN** it receives these tools with zod-derived JSON schemas and descriptions that explain: one setting or mode per action; ingredient chips must match an ingredient line exactly (optionally with shorter chip text); use reverse for stirring without chopping; the label convention of the user's language; do not retry `create_recipe` after an error but use `update_recipe` with the returned id, and after a timeout call `list_recipes` first; put the source and image credit into `hints`; for dishes with several parts, disambiguate repeated ingredients and name the part in the step text; confirm with the user before `delete_recipe`
 
-<<<<<<< HEAD
 ### Requirement: Rate limiting and logging
 The server SHALL apply a best-effort in-memory limit per authenticated user and SHALL never log secrets.
 
@@ -25,7 +24,7 @@ The server SHALL apply a best-effort in-memory limit per authenticated user and 
 #### Scenario: Logs
 - **WHEN** any request is handled
 - **THEN** logs may contain tool name, recipe id and status, but never tokens, passwords, authorization codes, links to the settings page or full request bodies
-=======
+
 ### Requirement: Recipe image
 `create_recipe` and `update_recipe` SHALL accept an optional `image` (https URL or base64 data, JPEG, PNG or WebP, at most 10 MB and 50 megapixels), upload it through Cookidoo's signed upload, and set it on the recipe. The server SHALL check format and size from the image's header before decoding it, and SHALL decode one image at a time per instance.
 
@@ -44,7 +43,6 @@ The server SHALL apply a best-effort in-memory limit per authenticated user and 
 #### Scenario: Other format
 - **WHEN** the data is a GIF, TIFF or SVG, whatever type the URL or the base64 prefix names
 - **THEN** it is refused, and the message names the accepted formats
->>>>>>> review-fixes
 
 ## ADDED Requirements
 
