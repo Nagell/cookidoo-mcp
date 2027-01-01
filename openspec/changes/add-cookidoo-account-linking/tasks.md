@@ -1,0 +1,56 @@
+# Tasks
+
+## 1. Checks before building
+
+- [x] 1.1 Real logins: a refresh starts a new 30 days, the previous refresh token is refused, revocation works for the refresh token (results in `design.md`)
+- [x] 1.2 One token lists recipes on the German, Austrian, Swiss and British site
+
+## 2. Storage
+
+- [x] 2.1 Neon project in Frankfurt with the compute size fixed at 0.25 CU, connected to Production in Vercel
+- [ ] 2.2 Numbered SQL files and a small script that applies missing ones in the Vercel production build; CI runs them against an empty Postgres
+- [ ] 2.3 `DATABASE_URL`, `CRON_SECRET`, `OPERATOR_NAME` and `OPERATOR_CONTACT` in the config; remove the `GOOGLE_*`, `COOKIDOO_*` and `ALLOWED_EMAILS` variables from the code
+- [ ] 2.4 Query wrapper with timeouts and retries; tests for a slow first answer, a lost answer after a write, a 402, an outage and the 15-second limit per request
+- [ ] 2.5 Store for users, connections, leases, attempts and used tickets; the daily cleanup job in `vercel.json`; an in-memory fake for tests
+- [ ] 2.6 Encryption with a key per connection; tests that the database plus all secrets decrypt nothing, and that a swapped row is refused
+
+## 3. Connector tokens
+
+- [ ] 3.1 Connection id and key in code, access and refresh token; encrypt the access token
+- [ ] 3.2 Refuse tokens whose connection is gone, and tokens from before this change; 503 instead of 401 or `invalid_grant` when the database is unavailable, with tests
+
+## 4. Cookidoo session per connection
+
+- [ ] 4.1 Split `CiamSession` into login (email and password in, tokens out) and a session over stored tokens; find out with an invented email what Cookidoo answers to wrong credentials, and tell that apart from a blocked login
+- [ ] 4.2 Refresh under the lease, save before use, record `refresh_expires_at` from introspection
+- [ ] 4.3 One client per connection with the user's site and labels; remove the shared store in `api/index.ts`
+- [ ] 4.4 Tests: two users never share tokens, two instances refresh once, a 5xx keeps the tokens, a refusal asks for a new login unless newer tokens were saved, a slow refresh keeps its lease, a connection deleted during a refresh leaves no token behind
+
+## 5. Login endpoint, account page and tool
+
+- [ ] 5.1 `/login/session` with a test for every answer in `docs/login-contract.md`; headers for `/login/` in `vercel.json`
+- [ ] 5.2 `/authorize` continues to `/login/?r=<id>`, then back to Claude; remove `src/auth/google.ts`, the callback route and their tests
+- [ ] 5.3 `/account`: entry by ticket or Cookidoo login, site, connections, ticket handling, login again, German and English, with the shared class names
+- [ ] 5.4 Disconnect and delete everything, each with a confirmation step
+- [ ] 5.5 `account_settings` tool, and the link in errors for an expired login
+- [ ] 5.6 Tests: missing cookie, foreign `Origin`, two tabs, forged or expired request, used or expired ticket, a different Cookidoo account on login again, all three attempt limits, no password or key in logs or database
+- [ ] 5.7 Connect image downloads to the checked address (scan finding s4-5), without a new dependency if possible
+- [ ] 5.8 Look at the account page in a real browser, on desktop and phone size
+- [ ] 5.9 When `add-login-page` is merged: run the real page against this server with a simulated Cookidoo, for all three purposes
+
+## 6. Docs
+
+- [ ] 6.1 README: setup, diagram, security model, limitations
+- [ ] 6.2 `.env.example`, info page and the skill's setup guide; rebuild `skills/cookidoo.skill`
+- [ ] 6.3 Remove Google from the purpose of the `connector-auth` spec and from the logging scenario in `mcp-recipe-tools`
+
+## 7. Release
+
+- [ ] 7.1 `add-login-page` is merged; typecheck, tests and `openspec validate --all --strict` pass
+- [ ] 7.2 The owner has the texts of the login page checked, they still match what is stored, and all variables are set; then merge (this deploys), link the owner's account, create and delete a test recipe on all four sites from Claude
+- [ ] 7.3 Use the connector after the database slept for more than 5 minutes and note the delay
+- [ ] 7.4 Check in Claude that a 503 from `/mcp` does not end the connection
+- [ ] 7.5 A second person links an account and sees only their own recipes
+- [ ] 7.6 Change the site, disconnect and delete; check that the rows are gone
+- [ ] 7.7 Log in a second time and check that the same user record is found
+- [ ] 7.8 Remove the old `COOKIDOO_*`, `ALLOWED_EMAILS` and `GOOGLE_*` variables in Vercel, and delete the Google OAuth app

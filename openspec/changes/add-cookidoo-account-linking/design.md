@@ -1,0 +1,190 @@
+# Design
+
+## Context
+
+The first change ruled out a database and hosting other people's accounts. This change reverses both.
+
+Measured on 2027-01-01 with real logins through the app client (`mobile-android`):
+
+| Item | Result |
+| --- | --- |
+| Access token | 12 hours (`expires_in` 43200) |
+| Refresh token | opaque, 30 days (introspection: `exp - iat` = 2592000 s) |
+| Refresh | returns a new refresh token with a new 30 days (the end moved by 21 s after a 20 s wait) |
+| Previous refresh token after a refresh | refused (`invalid_grant`); the new one keeps working |
+| Revocation | the refresh token is refused afterwards, but an access token already issued still works until its 12 hours are over |
+| Sites | a token from a login for Germany lists recipes on `cookidoo.de` (`de-DE`), `cookidoo.co.uk` (`en-GB`), `cookidoo.at` (`de-AT`) and `cookidoo.ch` (`de-CH`) |
+| `cookidoo.de` with `en-GB` | refused with a redirect (307) |
+| Introspection | answers the public client |
+| Account id | the token response has `sub` and `identity_id` |
+| Device login (`device_authorization_endpoint`) | refused: `unauthorized_client`, only DEVICE clients |
+
+Not tested: whether `sub` is the same at the next login (OpenID Connect requires it) and after a change of email, and creating a recipe on the Austrian and Swiss sites.
+
+From Neon's documentation (read 2027-01-01):
+
+| Item | Free plan |
+| --- | --- |
+| Pause | after 5 minutes without queries, cannot be turned off |
+| Wake-up | automatic on the next query, typically a few hundred milliseconds |
+| Limits | 100 compute hours (CU-hours), 1 GB storage and 5 GB traffic per project and month |
+| Over the compute or traffic limit | the database stops until the next month; data is not deleted |
+| Change history | 6 hours, so deleted rows can be restored for that long |
+| Security | TLS is enforced on every Postgres connection |
+| Region | Frankfurt (`aws-eu-central-1`) is available |
+| Driver | `@neondatabase/serverless` over HTTP; Neon recommends retries with backoff |
+
+## Goals / Non-Goals
+
+Goals: one Cookidoo account per user, no stored password, no password in the chat, tokens the operator cannot read from the database, settings and deletion by the user.
+
+Non-goals: a general user system, choosing who may use the server, protection against an operator who changes the code (see D2).
+
+## Decisions
+
+### D1. Store tokens, never the password
+
+The password is used for one login inside the request and then dropped. Storing it would make a leak far worse, since people reuse passwords.
+
+Vorwerk's own login page would be better still, but the app client only redirects to `com.vorwerk.cookidoo://`, which a browser cannot hand back to us, and the device login is refused.
+
+### D2. The key belongs to the connection, not to the server
+
+On linking, the server makes a random 256-bit key, encrypts the Cookidoo tokens with it (A256GCM through `jose`, with the connection id inside the payload) and stores only the result. The key goes into our authorization code, access token and refresh token, which the AI client keeps. These are encrypted with `AUTH_SECRET`, so the client cannot read the key either. Tickets and the page's session cookie (D7) carry it the same way, for 15 minutes. The access token is only signed today and becomes encrypted. The Cookidoo tokens themselves stay in the database, so our tokens grow by only about 100 bytes.
+
+| Who has what | Can read the Cookidoo tokens |
+| --- | --- |
+| The database or a backup | no |
+| The database and every server secret | no |
+| The AI client's stored token alone | no |
+| The database, the server secrets and a connector token or ticket together | yes, for that connection |
+| The running server, during a request | yes, it has to call Cookidoo |
+
+An operator who changes the server code could still capture keys or passwords while requests pass through. No key scheme can prevent that as long as this server makes the calls, and the login page says so.
+
+Consequences:
+
+- The key cannot be recovered. A new sign-in from an AI client always asks for the Cookidoo login and creates a new connection.
+- Claude and ChatGPT are separate connections with separate Cookidoo logins. The settings are shared.
+- Rotating `AUTH_SECRET` now also ends every connection. The 90-day limit of a sign-in applies to the Cookidoo login as well.
+
+Rejected: one server key for all rows. It is simpler and allows one login for several clients, but the operator could read every token.
+
+### D3. The Cookidoo login identifies the user
+
+Google sign-in only existed to check the allowlist. Without the list, a successful Cookidoo login is proof enough, needs no Google account and saves a step.
+
+The token response carries an account id (`sub`). It is the key of the user's record, because an account id normally survives a change of email. If it does not, the user starts with a new record. The email comes from the ID token, not from the form, and is stored next to it, to show which account is linked and to reach users after an incident. It is updated on every login.
+
+What Google also did, and what replaces it:
+
+| Google sign-in | Now |
+| --- | --- |
+| Kept strangers away from the password form | limits per email, per IP address and for the server (D8) |
+| Protected links from the chat | tickets work once and for 15 minutes (D7) |
+| Let users back into `/account` | a ticket from the chat, or a Cookidoo login |
+| Let the owner choose who may use the server | nothing; everyone with a Cookidoo account can |
+
+### D4. Tables
+
+- `users`: `id` (Cookidoo account id, primary key), `email`, `site`, `created_at`, `updated_at`
+- `connections`: `id`, `user_id` (foreign key, `ON DELETE CASCADE`), `client_name`, `tokens` (encrypted), `refresh_expires_at`, `lease_owner`, `lease_until`, `created_at`, `last_used_at`
+- `login_attempts`: `email_hash`, `ip_hash`, `at`. Both are keyed hashes. Deleting an account does not remove them, or it would reset the limits.
+- `used_tickets`: `id`, `expires_at`; removed after expiry
+
+A site is a pair of country and locale, because Cookidoo's addresses need both to fit (`cookidoo.de` with `de-DE`, `cookidoo.co.uk` with `en-GB`). Storing them separately would allow pairs that Cookidoo refuses. The site also selects the label language. The list starts with Germany, Austria, Switzerland (German) and the United Kingdom; others are added once login, create and read were tested there. One token works on all four, so the site is a setting of the user and can change without a new login.
+
+A daily job (Vercel cron, protected by `CRON_SECRET`) deletes attempts older than an hour, expired tickets, connections whose Cookidoo login ended more than 30 days ago, and users without a connection. Cleaning up only when somebody logs in would keep data forever on a quiet server.
+
+### D5. Waiting for a sleeping database
+
+All queries go through one wrapper:
+
+- One request may wait 15 seconds in total for the database, over all its queries. A query gets up to 4 seconds per attempt and up to 3 attempts with a short, growing, random pause. That is far more than the documented wake-up time.
+- The function ends after 60 seconds, and a Cookidoo call may take 20, an image upload 30. A refresh therefore only starts when enough time is left; otherwise the tool asks to try again.
+- Only connection errors, timeouts and 5xx are retried. An SQL error or a 402 (limit reached) is not.
+- Every write is safe to repeat: inserts carry an id made by the server, updates set absolute values, and a lease names its owner.
+- If the database stays away, the page or tool says that the service is temporarily unavailable. No token is refreshed without a place to save it.
+- **An outage must not look like a sign-out.** `/mcp` looks up the connection on every request. If that lookup fails, it answers 503, never 401, and `/token` answers 503 `temporarily_unavailable`, never `invalid_grant`. Otherwise the AI client would drop a working connection, and its key with it.
+- If attempts cannot be counted, no login is sent to Cookidoo.
+
+### D6. One refresh at a time across instances
+
+The Cookidoo refresh token rotates, so two instances must not refresh with the same one. An instance takes a 60-second lease with one conditional `UPDATE` (free, expired, or already its own). That is the longest a function can run, so a lease never ends while its owner is still working; a refresh and its save can take more than 30 seconds in the worst case. Without the lease, an instance reads the row again for up to 20 seconds and then asks to try again. This is waiting for a working database and does not count toward the 15 seconds in D5. New tokens are saved before they are used.
+
+The user has to log in again if an instance dies between refresh and save, or if Cookidoo's answer to a refresh is lost after it replaced the token. If the connection was deleted in the meantime, the new token is revoked instead of saved.
+
+`refresh_expires_at` comes from introspection. If that fails, the refresh still counts and the value is set to 30 days from now.
+
+A timeout or 5xx from Cookidoo keeps the stored tokens. After a refusal, the server reads the row once more: if another instance has saved newer tokens, it uses those. Only otherwise is the connection marked as expired.
+
+### D7. Links from the chat to the account page
+
+`account_settings` returns `<BASE_URL>/account#t=<ticket>`. The ticket is encrypted, valid for 15 minutes and for one use, and holds the connection id and its key. It sits behind `#`, so browsers do not send it in the address and it does not reach request logs; a small script posts it. The server answers with a sealed session cookie for 15 minutes.
+
+Whoever opens the link first gets in, so the tool text says not to share it. They can change the site, disconnect and delete the stored data, but they see no token, password or recipe.
+
+With a ticket, the page can also:
+
+- log in to Cookidoo again for an expired connection with the same key (login page with the purpose `renew`), so the AI client keeps working without reconnecting. It must be the same Cookidoo account. Tool errors for an expired login carry such a link.
+- revoke the Cookidoo token when this connection is disconnected or everything is deleted. Other connections of the user have other keys, so they are only deleted. Cookidoo accepts an access token for up to 12 hours after the revocation, but the only copies are deleted with the connection.
+
+Without a ticket (the user typed `/account`), the server sends the browser to the login page with the purpose `account`. This login counts toward the limits too. The tokens from that login only prove who the user is and are revoked at once. If the account is unknown, the endpoint answers `nothing_stored` and creates nothing. Settings and deletion then work, but the server cannot decrypt the stored tokens of a connection to revoke them. Deleting the row destroys the only copy, which nobody could read, and Cookidoo lets it expire within 30 days. The page points this out and suggests opening it from the chat.
+
+### D8. Login limits
+
+The form is public and could be used to try stolen Cookidoo passwords. Attempts are counted in the database before Cookidoo is contacted: 5 per email and 10 per IP address in 15 minutes, and 100 per hour for the whole server. Successful logins count too. The server-wide limit protects the server from being blocked by Cookidoo, at the price that an attacker can use it up and stop new logins for a while. Existing connections keep working.
+
+### D9. Notice and responsibility
+
+The notice and the disclaimer are part of the login page, in [texts.md](../add-login-page/texts.md). They make promises that this change has to keep: what is stored, where, for how long, that the password is not stored, and that the key covers the whole account but is only used for recipes. Whoever changes one of these facts here also changes the text there.
+
+A disclaimer does not remove the operator's duties for personal data or liability for intent and gross negligence. The text is not legal advice and the owner should have it checked before opening the server.
+
+### D10. Transport
+
+Every hop uses HTTPS or TLS: browser and AI client to Vercel, Vercel to Cookidoo and Neon. This is not end-to-end encryption: the server sees the password for the moment of the login, and the login page does not claim otherwise.
+
+### D11. The login endpoint
+
+The login page is a static file in `public/login/`. This change only provides `/login/session`, exactly as in [docs/login-contract.md](../../../docs/login-contract.md).
+
+- `/authorize` checks the client as today, creates a random id `r`, seals the request into the cookie `login_<r>` (`HttpOnly`, `SameSite=Strict`, path `/login`, 10 minutes) and redirects to `/login/?r=<r>`. One cookie per login keeps two open tabs apart. `/account` uses the same way with the purpose `account` or `renew`.
+- `GET` only reads the cookie. It does not touch the database, so the page opens at once even if the database sleeps.
+- `POST` needs the cookie, `Content-Type: application/json` and an `Origin` of this server, which other sites cannot send together. After a successful login the cookie is deleted.
+- `target` comes from the redirect address. The client's own name is not passed on, because anyone can register with any name.
+- `vercel.json` sets the headers of the static page: the Content-Security-Policy from the page's design (D3), `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`. The endpoint and `/account` send `Cache-Control: no-store`.
+- The account page is rendered by the server in German and English and loads `/login/style.css`, with the class names agreed there (D5). Until that file exists, it is plain HTML with these classes.
+
+Today the login code reports wrong credentials and a blocked login with the same error. The contract needs them apart (`invalid_credentials`, `cookidoo_unavailable`), so this is looked at first. If Cookidoo's answers cannot be told apart, the answer is `invalid_credentials`.
+
+Until the page exists, the endpoint is tested with the examples from the contract.
+
+### D12. Database changes run in the deployment
+
+Table changes are numbered SQL files in the repository. The production build on Vercel applies the missing ones before the new version goes live, each in a transaction, and records them in a `schema_migrations` table. If one fails, the build fails and the old version stays online. Preview builds skip this step, because they have no database.
+
+The old version keeps running until the new one is live, so a migration may only add things the old version can ignore. Removing a column or table takes a second, later deployment.
+
+CI applies all files to an empty Postgres on every pull request, so a broken file is found before the merge.
+
+## Risks / Trade-offs
+
+- **People type a Cookidoo password into a page that is not Vorwerk's.** Browsers may flag it as phishing, more so as it is now the first page of the sign-in.
+- **Cloudflare or Vorwerk may block many logins from one server.** The server-wide limit helps; a block would hit every user.
+- **Vorwerk's terms** may not allow this, and a public instance is easier to notice than a private one.
+- **A new login is needed** after 30 days without use, and at the latest after 90 days (D2).
+- **A sign-in link sent by someone else** could connect the victim's Cookidoo account to the sender's AI client, if that client does not check who started the sign-in. Only Claude's and local addresses are allowed as targets, and the login page shows the target, but this rests partly on Claude.
+- **Neon's free plan can run out.** 100 compute hours are 400 hours at the smallest size, and a month has about 720. Every request keeps the database awake for 5 more minutes, so steady use, or a stranger sending one login every few minutes, can stop the server for everyone until the next month. Normal use is far below that, so the owner accepts this. The compute size is fixed at the minimum.
+- **Shared image search.** All users share Openverse's anonymous limit (reported as 200 searches a day). When it is used up, `find_image` fails and recipes still work.
+- **No way to block one person** except by changing the code. Accepted by the owner for now.
+- **Accounts without a password** (social login, if Cookidoo offers it) cannot be linked.
+
+## Migration
+
+1. Create the database, set the new variables and have the notice checked. **Do this before merging the code:** a merge to `main` deploys to production at once, and the server is open from then on.
+2. Merge `add-login-page` first if it is not in `main` yet, then this change. The build creates the tables (D12). Access and refresh tokens from before have no connection, so Claude asks everyone to sign in again.
+3. The owner links first and checks a recipe, then the family.
+4. Remove the old `COOKIDOO_*`, `ALLOWED_EMAILS` and `GOOGLE_*` variables, and delete the Google OAuth app.
+
+Rollback: redeploy the previous version, which needs the old variables and the Google app, so remove them last.

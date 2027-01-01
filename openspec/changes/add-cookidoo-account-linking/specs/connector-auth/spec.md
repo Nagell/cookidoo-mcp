@@ -1,0 +1,41 @@
+## ADDED Requirements
+
+### Requirement: Cookidoo login as sign-in
+An authorization code SHALL only be issued after a successful Cookidoo login on the server's own page. Every Cookidoo account that can log in with email and password SHALL be accepted.
+
+#### Scenario: Successful sign-in
+- **WHEN** a user completes the Cookidoo login in the browser opened by Claude Desktop
+- **THEN** the server redirects to Claude's callback with a short-lived authorization code and the original `state`, and Claude's token exchange succeeds
+
+#### Scenario: Failed login
+- **WHEN** Cookidoo rejects the login
+- **THEN** the server issues no code and the user can try again
+
+### Requirement: Encrypted connector tokens and revocation
+Authorization codes, access tokens and refresh tokens SHALL be encrypted with `AUTH_SECRET`, carry their own expiry, the connection id and its key, and SHALL NOT be kept in the database.
+
+#### Scenario: Token exchange with PKCE
+- **WHEN** Claude exchanges a code with the correct `code_verifier` within 60 seconds
+- **THEN** it receives an access token (1 hour) and a refresh token (30 days)
+
+#### Scenario: Wrong verifier or expired code
+- **WHEN** the verifier does not match or the code is older than 60 seconds
+- **THEN** the token endpoint returns `invalid_grant`
+
+#### Scenario: Connection deleted
+- **WHEN** a token is used whose connection no longer exists
+- **THEN** `/mcp` answers 401, the token endpoint returns `invalid_grant`, and Claude must sign in again. The connection is looked up on every request, so this takes effect at once
+
+#### Scenario: Global revocation
+- **WHEN** `AUTH_SECRET` is rotated and redeployed
+- **THEN** all existing client_ids, codes and tokens become invalid, Claude must reconnect and every user logs in to Cookidoo again
+
+## REMOVED Requirements
+
+### Requirement: Google sign-in with allowlist
+**Reason**: Every user now has their own Cookidoo account, and its login identifies them.
+**Migration**: Users sign in again with Cookidoo. `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `ALLOWED_EMAILS` are no longer read.
+
+### Requirement: Stateless tokens and revocation
+**Reason**: Replaced by "Encrypted connector tokens and revocation": the allowlist is gone, and tokens now carry a connection and its key.
+**Migration**: Tokens issued before this change are refused, so Claude asks for a new sign-in.
