@@ -7,6 +7,7 @@ import { findSite } from "../cookidoo/sites.js";
 import { labelsFor } from "../i18n/index.js";
 import { handleMcp } from "../mcp/server.js";
 import { mountAccount } from "./account/routes.js";
+import { mountCleanup } from "./cleanup.js";
 import type { AppDeps, AppEnv } from "./deps.js";
 import { mountLanding, redirectBrowsers } from "./landing.js";
 import { mountLogin } from "./login/session.js";
@@ -17,7 +18,7 @@ import { mountRegister } from "./oauth/register.js";
 import { mountToken } from "./oauth/token.js";
 
 // The whole HTTP app: request log, the info page, OAuth routes, the addresses behind the login
-// and settings pages, and /mcp behind the connection check and rate limit.
+// and settings pages, the daily job, and /mcp behind the connection check and rate limit.
 export function createApp(deps: AppDeps): Hono<AppEnv> {
   const { config, endpoints } = deps;
   const app = new Hono<AppEnv>();
@@ -32,6 +33,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   mountToken(app, deps);
   mountLogin(app, deps);
   mountAccount(app, deps);
+  mountCleanup(app, deps);
   app.use("/mcp", redirectBrowsers);
   app.use("/mcp", requireConnection(deps));
   app.all("/mcp", (c) => {

@@ -15,6 +15,12 @@
       "destination": "/api"
     }
   ],
+  "crons": [
+    {
+      "path": "/cron/cleanup",
+      "schedule": "17 3 * * *"
+    }
+  ],
   "headers": [
     {
       "source": "/(login|account|ui)(.*)",
