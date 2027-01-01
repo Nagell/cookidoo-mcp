@@ -60,8 +60,8 @@ Cookidoo tokens SHALL be encrypted with a random key per connection. The key SHA
 - **WHEN** encrypted tokens are read from the row of a different connection
 - **THEN** the server refuses them
 
-### Requirement: Account page
-`/account` SHALL require a ticket from the chat or a Cookidoo login, and show the linked Cookidoo email, the Cookidoo site and the user's connections.
+### Requirement: Account settings
+The addresses under `/account/` SHALL answer the settings page exactly as written in `docs/account-contract.md`. They SHALL require a ticket from the chat or a Cookidoo login, and give only the user's own email, Cookidoo site and connections.
 
 #### Scenario: Change the site
 - **WHEN** the user saves another Cookidoo site
@@ -73,7 +73,7 @@ Cookidoo tokens SHALL be encrypted with a random key per connection. The key SHA
 
 #### Scenario: Opened directly
 - **WHEN** the page is opened without a ticket and the user logs in with Cookidoo
-- **THEN** the page shows their settings, and the tokens of that login are revoked and not stored
+- **THEN** the server gives the page their settings, and the tokens of that login are revoked and not stored
 
 #### Scenario: Opened directly by an unknown account
 - **WHEN** the account that logged in has no record
@@ -81,14 +81,22 @@ Cookidoo tokens SHALL be encrypted with a random key per connection. The key SHA
 
 #### Scenario: Used or expired ticket
 - **WHEN** the ticket was used before or is older than 15 minutes
-- **THEN** it is refused and the browser is sent to the login page
+- **THEN** the server answers `login_required`
+
+#### Scenario: Logged out
+- **WHEN** the user logs out
+- **THEN** the browser's session cookie is deleted, further requests get `login_required`, and every AI client stays connected
+
+#### Scenario: Request from another site
+- **WHEN** a change has a foreign or missing `Origin` or is not JSON
+- **THEN** the server refuses it and changes nothing
 
 ### Requirement: Disconnect and delete
-The account page SHALL let users disconnect one connection or delete everything, and SHALL ask for confirmation first.
+The server SHALL let users disconnect one of their connections or delete everything. The settings page asks for confirmation first.
 
-#### Scenario: Confirmation
-- **WHEN** the user chooses to disconnect or delete
-- **THEN** the page says what will be removed and does nothing until the user confirms
+#### Scenario: Someone else's connection
+- **WHEN** the id belongs to another user or does not exist
+- **THEN** the server answers `not_found` and changes nothing
 
 #### Scenario: Disconnect with a ticket
 - **WHEN** the user confirms and the ticket holds the connection's key
@@ -96,7 +104,7 @@ The account page SHALL let users disconnect one connection or delete everything,
 
 #### Scenario: Disconnect without a ticket
 - **WHEN** the user confirms without a ticket for the connection
-- **THEN** the server deletes the connection and says that the unreadable token expires at Cookidoo by itself
+- **THEN** the server deletes the connection and answers `expires`, because the unreadable token ends at Cookidoo by itself
 
 #### Scenario: Delete everything
 - **WHEN** the user confirms deleting everything
@@ -133,7 +141,7 @@ The server SHALL wait for a paused database and retry for up to 15 seconds per r
 
 #### Scenario: Database unavailable
 - **WHEN** the database does not answer in time or its plan limit is reached
-- **THEN** the login endpoint answers `unavailable`, the account page and tools say that the service is temporarily unavailable, `/mcp` and `/token` answer 503, and no Cookidoo token is refreshed
+- **THEN** the login and account addresses answer `unavailable`, tools say that the service is temporarily unavailable, `/mcp` and `/token` answer 503, and no Cookidoo token is refreshed
 
 #### Scenario: Client after an outage
 - **WHEN** the database is available again

@@ -269,7 +269,7 @@ The second one needs web search turned on in Claude. Claude finds and converts t
 <!-- ROADMAP -->
 ## Roadmap
 
-Plans and specs live in [`openspec/`](openspec/), including everything found out about the unofficial Cookidoo API (login flow, annotation formats, editor value ranges) in the `references.md` of the first change (under [`openspec/changes/`](openspec/changes/), moved to `archive/` once a change is done).
+Plans and specs live in [`openspec/`](openspec/) ([how to read and build them](openspec/README.md)), including everything found out about the unofficial Cookidoo API (login flow, annotation formats, editor value ranges) in the `references.md` of the first change (under [`openspec/changes/`](openspec/changes/), moved to `archive/` once a change is done).
 
 - [x] Create and update recipes with guided-cooking settings
 - [x] Weighable ingredient chips

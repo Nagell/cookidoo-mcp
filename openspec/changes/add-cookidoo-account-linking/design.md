@@ -120,7 +120,7 @@ A timeout or 5xx from Cookidoo keeps the stored tokens. After a refusal, the ser
 
 ### D7. Links from the chat to the account page
 
-`account_settings` returns `<BASE_URL>/account#t=<ticket>`. The ticket is encrypted, valid for 15 minutes and for one use, and holds the connection id and its key. It sits behind `#`, so browsers do not send it in the address and it does not reach request logs; a small script posts it. The server answers with a sealed session cookie for 15 minutes.
+`account_settings` returns `<BASE_URL>/account/#t=<ticket>`. The ticket is encrypted, valid for 15 minutes and for one use, and holds the connection id and its key. It sits behind `#`, so browsers do not send it in the address and it does not reach request logs; a small script posts it. The server answers with a sealed session cookie for 15 minutes (`HttpOnly`, `SameSite=Strict`, path `/account`). Logging out deletes this cookie in the browser and nothing else; the AI clients stay connected.
 
 Whoever opens the link first gets in, so the tool text says not to share it. They can change the site, disconnect and delete the stored data, but they see no token, password or recipe.
 
@@ -129,7 +129,7 @@ With a ticket, the page can also:
 - log in to Cookidoo again for an expired connection with the same key (login page with the purpose `renew`), so the AI client keeps working without reconnecting. It must be the same Cookidoo account. Tool errors for an expired login carry such a link.
 - revoke the Cookidoo token when this connection is disconnected or everything is deleted. Other connections of the user have other keys, so they are only deleted. Cookidoo accepts an access token for up to 12 hours after the revocation, but the only copies are deleted with the connection.
 
-Without a ticket (the user typed `/account`), the server sends the browser to the login page with the purpose `account`. This login counts toward the limits too. The tokens from that login only prove who the user is and are revoked at once. If the account is unknown, the endpoint answers `nothing_stored` and creates nothing. Settings and deletion then work, but the server cannot decrypt the stored tokens of a connection to revoke them. Deleting the row destroys the only copy, which nobody could read, and Cookidoo lets it expire within 30 days. The page points this out and suggests opening it from the chat.
+Without a ticket (the user typed `/account`), the page goes to `/account/login`, and the server sends the browser to the login page with the purpose `account`. This login counts toward the limits too. The tokens from that login only prove who the user is and are revoked at once. If the account is unknown, the endpoint answers `nothing_stored` and creates nothing. Settings and deletion then work, but the server cannot decrypt the stored tokens of a connection to revoke them. Deleting the row destroys the only copy, which nobody could read, and Cookidoo lets it expire within 30 days. The page points this out and suggests opening it from the chat.
 
 ### D8. Login limits
 
@@ -137,7 +137,7 @@ The form is public and could be used to try stolen Cookidoo passwords. Attempts 
 
 ### D9. Notice and responsibility
 
-The notice and the disclaimer are part of the login page, in [texts.md](../add-login-page/texts.md). They make promises that this change has to keep: what is stored, where, for how long, that the password is not stored, and that the key covers the whole account but is only used for recipes. Whoever changes one of these facts here also changes the text there.
+The notice and the disclaimer are part of the login and settings pages, in [texts.md](../add-login-page/texts.md). They make promises that this change has to keep: what is stored, where, for how long, that the password is not stored, and that the key covers the whole account but is only used for recipes. Whoever changes one of these facts here also changes the text there.
 
 A disclaimer does not remove the operator's duties for personal data or liability for intent and gross negligence. The text is not legal advice and the owner should have it checked before opening the server.
 
@@ -145,20 +145,22 @@ A disclaimer does not remove the operator's duties for personal data or liabilit
 
 Every hop uses HTTPS or TLS: browser and AI client to Vercel, Vercel to Cookidoo and Neon. This is not end-to-end encryption: the server sees the password for the moment of the login, and the login page does not claim otherwise.
 
-### D11. The login endpoint
+### D11. The endpoints for the two pages
 
-The login page is a static file in `public/login/`. This change only provides `/login/session`, exactly as in [docs/login-contract.md](../../../docs/login-contract.md).
+The login page and the settings page are static files in `public/`, made by `add-login-page`. This change only provides the addresses behind them, exactly as in [docs/login-contract.md](../../../docs/login-contract.md) and [docs/account-contract.md](../../../docs/account-contract.md). The server renders no HTML for them, so their look can change without touching it.
 
 - `/authorize` checks the client as today, creates a random id `r`, seals the request into the cookie `login_<r>` (`HttpOnly`, `SameSite=Strict`, path `/login`, 10 minutes) and redirects to `/login/?r=<r>`. One cookie per login keeps two open tabs apart. `/account` uses the same way with the purpose `account` or `renew`.
 - `GET` only reads the cookie. It does not touch the database, so the page opens at once even if the database sleeps.
 - `POST` needs the cookie, `Content-Type: application/json` and an `Origin` of this server, which other sites cannot send together. After a successful login the cookie is deleted.
 - `target` comes from the redirect address. The client's own name is not passed on, because anyone can register with any name.
-- `vercel.json` sets the headers of the static page: the Content-Security-Policy from the page's design (D3), `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`. The endpoint and `/account` send `Cache-Control: no-store`.
-- The account page is rendered by the server in German and English and loads `/login/style.css`, with the class names agreed there (D5). Until that file exists, it is plain HTML with these classes.
+- The `POST` addresses under `/account/` need the session cookie (except `/account/session` with a ticket), JSON and an `Origin` of this server as well. Disconnecting the connection of the ticket removes its key from the session cookie, and the visit goes on.
+- `/account/login?renew=1` only works with the key of the session's connection; otherwise it behaves like `/account/login`.
+- `vercel.json` sets the headers of `/login/`, `/account/` and `/ui/`: the Content-Security-Policy from the page's design (D3), `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`. All addresses behind the pages send `Cache-Control: no-store`.
+- The info page at `/` gets the look of the two pages by loading the files in `/ui/`. Its inline CSS goes away.
 
 Today the login code reports wrong credentials and a blocked login with the same error. The contract needs them apart (`invalid_credentials`, `cookidoo_unavailable`), so this is looked at first. If Cookidoo's answers cannot be told apart, the answer is `invalid_credentials`.
 
-Until the page exists, the endpoint is tested with the examples from the contract.
+Until the pages exist, the endpoints are tested with the examples from the contracts.
 
 ### D12. Database changes run in the deployment
 

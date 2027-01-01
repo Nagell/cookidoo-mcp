@@ -1,8 +1,8 @@
 # Contract between the login page and the server
 
-The login page (`public/login/`) and the server meet only here. Both sides are tested against these examples. Change this file only together.
+The login page (`public/login/`) and the server meet only here. Both sides are tested against these examples. Change this file only together. The settings page has its own file, [account-contract.md](account-contract.md).
 
-The changes behind it: `add-login-page` (page) and `add-cookidoo-account-linking` (server).
+The changes behind it: `add-login-page` (both pages) and `add-cookidoo-account-linking` (server).
 
 ## How a user gets to the page
 

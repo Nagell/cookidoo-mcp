@@ -2,7 +2,7 @@
 
 Copy them as they are. `{...}` is filled in by the page. The legal parts are a draft that the owner has checked before the release, so they may still change a little.
 
-## Headings and form
+## Headings and form (login)
 
 | Key | Deutsch | English |
 | --- | --- | --- |
@@ -26,13 +26,26 @@ Copy them as they are. `{...}` is filled in by the page. The legal parts are a d
 | Target `local` | Danach geht es zurück zu einer App auf diesem Computer. | You will then return to an app on this computer. |
 | Target `account` | Danach öffnen sich deine Einstellungen. | Your settings will then open. |
 
+## Side panel
+
+| Key | Deutsch | English |
+| --- | --- | --- |
+| Name | Rezept-Connector | Recipe Connector |
+| Language switch | English | Deutsch |
+| Step 1 | **Einmal anmelden.** Dein Passwort wird einmal benutzt und nicht gespeichert. | **Log in once.** Your password is used once and not stored. |
+| Step 2 | **Nur ein Schlüssel bleibt.** Er wird verschlüsselt gespeichert, bis du die Verbindung trennst. | **Only a key stays.** It is stored encrypted until you disconnect. |
+| Step 3 | **Zurück in den Chat.** Deine KI speichert Rezepte unter „Meine Kreationen“. | **Back to your chat.** Your AI saves recipes under "Created Recipes". |
+| Bottom | Inoffiziell, nicht von Vorwerk. | Unofficial, not from Vorwerk. |
+
+Step 3 is only shown for `connect` and `renew`.
+
 ## Notice above the button (always visible)
 
 **Deutsch:** Inoffiziell, nicht von Vorwerk. Dein Passwort wird einmal zum Anmelden benutzt und nicht gespeichert. Gespeichert wird ein verschlüsselter Schlüssel, mit dem dieser Server auf dein Cookidoo-Konto zugreifen kann, bis du die Verbindung trennst. Deine KI kann damit deine eigenen Rezepte anlegen, ändern und löschen.
 
 **English:** Unofficial, not from Vorwerk. Your password is used once to log in and is not stored. What is stored is an encrypted key that lets this server access your Cookidoo account until you disconnect. Your AI can use it to create, change and delete your own recipes.
 
-## Details (closed at first)
+## Details (closed at first, on both pages)
 
 Label: **Was wird gespeichert und wer ist verantwortlich?** / **What is stored and who is responsible?**
 
@@ -61,6 +74,58 @@ Label: **Was wird gespeichert und wer ist verantwortlich?** / **What is stored a
 - **Operator:** {operator_name}, {operator_contact}. The code is public: {repo_url}
 
 `{account_url}` is the address of this server followed by `/account`.
+
+## Settings page
+
+| Key | Deutsch | English |
+| --- | --- | --- |
+| Page title, heading | Einstellungen | Settings |
+| Log out | Abmelden | Log out |
+| Section 1 | Konto | Account |
+| Email | E-Mail bei Cookidoo | Cookidoo email |
+| Country | Land | Country |
+| Country, explanation | Auf dieser Cookidoo-Seite werden deine Rezepte gespeichert. | Your recipes are saved on this Cookidoo site. |
+| Saved | Gespeichert | Saved |
+| Section 2 | Verbundene Apps | Connected apps |
+| App, line below the name | Verbunden am {date}, zuletzt benutzt am {date} | Connected {date}, last used {date} |
+| App, never used | Verbunden am {date}, noch nicht benutzt | Connected {date}, not used yet |
+| Badge `current` | Diese App | This app |
+| Badge `expired` | Anmeldung abgelaufen | Login ended |
+| Log in again | Neu anmelden | Log in again |
+| Expired, another app | Zum Neuanmelden öffne die Einstellungen aus dieser App. | To log in again, open the settings from that app. |
+| Disconnect | Trennen | Disconnect |
+| No apps | Es ist keine App verbunden. Verbinde Cookidoo in deiner KI-App neu, um Rezepte zu speichern. | No app is connected. Connect Cookidoo again in your AI app to save recipes. |
+| Section 3 | Deine Daten | Your data |
+| Delete | Alles löschen | Delete everything |
+| Delete, explanation | Löscht deine Daten hier und trennt alle Apps. Deine Rezepte bleiben in Cookidoo. | Deletes your data here and disconnects all apps. Your recipes stay in Cookidoo. |
+
+Dialogs:
+
+| Key | Deutsch | English |
+| --- | --- | --- |
+| Disconnect, heading | {name} trennen? | Disconnect {name}? |
+| Disconnect, text | Diese App kann dann nicht mehr auf dein Cookidoo-Konto zugreifen. Deine Rezepte bleiben in Cookidoo. | This app can then no longer access your Cookidoo account. Your recipes stay in Cookidoo. |
+| Delete, heading | Wirklich alles löschen? | Delete everything? |
+| Delete, text | Gelöscht werden deine Cookidoo-E-Mail, dein Land und alle verbundenen Apps. Das lässt sich nicht rückgängig machen. Deine Rezepte bleiben in Cookidoo. | This deletes your Cookidoo email, your country and all connected apps. It cannot be undone. Your recipes stay in Cookidoo. |
+| Cancel | Abbrechen | Cancel |
+| Confirm | Trennen / Alles löschen | Disconnect / Delete everything |
+
+Afterwards:
+
+| Key | Deutsch | English |
+| --- | --- | --- |
+| Disconnected | {name} ist getrennt. | {name} is disconnected. |
+| Deleted, heading | Alles gelöscht | Everything is deleted |
+| Deleted, text | Hier ist nichts mehr über dich gespeichert, außer für etwa einen Tag unkenntlich gemachte Werte gegen zu viele Anmeldeversuche und für etwa 6 Stunden Sicherungen. | Nothing about you is stored here any more, except scrambled values against too many login attempts for about a day, and backups for about 6 hours. |
+| Added for `cookidoo_key: expires` | Mindestens ein Schlüssel ließ sich bei Cookidoo nicht sofort sperren. Er ist hier gelöscht und läuft dort in spätestens 30 Tagen ab. | At least one key could not be cancelled at Cookidoo right away. It is deleted here and expires there within 30 days. |
+| Logged out, heading | Du bist abgemeldet | You are logged out |
+| Logged out, text | Deine KI-Apps bleiben verbunden. | Your AI apps stay connected. |
+| Visit ended, heading | Bitte melde dich neu an | Please log in again |
+| Visit ended, text | Aus Sicherheitsgründen endet der Besuch nach 15 Minuten. | For your security, a visit ends after 15 minutes. |
+| Button after both | Anmelden | Log in |
+| Try again | Noch einmal versuchen | Try again |
+
+Errors on this page use the texts for `unavailable` and "anything else" below.
 
 ## Messages
 

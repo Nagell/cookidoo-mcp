@@ -58,7 +58,7 @@ The page SHALL send the password only to `/login/session` and SHALL NOT store, l
 
 #### Scenario: Nothing from outside
 - **WHEN** the page is used
-- **THEN** it loads and contacts nothing except its own address, and it works under the Content-Security-Policy from the design
+- **THEN** it loads and contacts nothing except this server, and it works under the Content-Security-Policy from the design
 
 ### Requirement: Usable for everyone
 The page SHALL work from 320 px width, in light and dark mode, with the keyboard only, with a screen reader and with password managers.
@@ -81,3 +81,18 @@ The page SHALL NOT use logos, colours or layouts that make it look like a page o
 #### Scenario: First impression
 - **WHEN** someone opens the page
 - **THEN** it says that it is unofficial, and nothing suggests that Vorwerk runs it
+
+### Requirement: Shared look
+The login and settings pages SHALL share one look: a dark side panel next to the centred content, the colours from the design, icons and short animations.
+
+#### Scenario: Wide screen
+- **WHEN** the window is at least 60rem wide
+- **THEN** the side panel stands on the left and the content is centred in the rest
+
+#### Scenario: Phone
+- **WHEN** the window is narrower
+- **THEN** the panel becomes a slim bar at the top, and nothing overlaps or scrolls sideways
+
+#### Scenario: Less movement
+- **WHEN** the user has asked their system for reduced motion
+- **THEN** nothing moves except a waiting indicator
