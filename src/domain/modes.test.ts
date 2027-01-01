@@ -163,7 +163,7 @@ describe("round trip through stepToParts", () => {
 });
 
 describe("label table", () => {
-  it("is chosen by COOKIDOO_LOCALE, German as fallback with a warning", () => {
+  it("is chosen by the locale, German as fallback with a warning", () => {
     const warnings: string[] = [];
     expect(labelsFor("de-DE")).toBe(GERMAN);
     expect(labelsFor("en-GB")).toBe(ENGLISH);

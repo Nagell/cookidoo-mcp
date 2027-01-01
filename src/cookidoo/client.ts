@@ -1,6 +1,5 @@
 // Cookidoo client: authenticated requests to the Created Recipes API and the image upload.
 
-import type { CookidooConfig } from "../config/env.js";
 import {
   API_TIMEOUT_MS,
   FULL_VIEW_ACCEPT,
@@ -11,21 +10,21 @@ import {
   RECIPE_ID,
   UPLOAD_TIMEOUT_MS,
 } from "../constants/cookidoo.js";
-import { CiamSession } from "./auth.js";
 import { CookidooError, fetchText, parseJson } from "./errors.js";
 import { asRecord, normalizeRecipe, snippet, toPatchBody } from "./normalize.js";
+import type { AccessTokenSource } from "./session.js";
+import type { SiteAddress } from "./sites.js";
 import type { PatchFields, Recipe, RecipeSummary } from "./types.js";
 
-// Created Recipes API of one Cookidoo account (country and locale from the config).
+// Created Recipes API of one Cookidoo account on one site.
 export class CookidooClient {
-  private readonly session: CiamSession;
-
-  constructor(private readonly cfg: CookidooConfig) {
-    this.session = new CiamSession(cfg);
-  }
+  constructor(
+    private readonly site: Pick<SiteAddress, "host" | "locale">,
+    private readonly tokens: AccessTokenSource,
+  ) {}
 
   get baseUrl(): string {
-    return `https://cookidoo.${this.cfg.country}`;
+    return `https://${this.site.host}`;
   }
 
   recipeUrl(id: string): string {
@@ -36,12 +35,12 @@ export class CookidooClient {
   // Cookidoo ids look like 01M8MB4S19KVM19CN44Y6EMQYH.
   private recipePath(id: string): string {
     if (!RECIPE_ID.test(id)) throw new CookidooError("api", 0, `Not a recipe id: ${JSON.stringify(id.slice(0, 40))}`);
-    return `created-recipes/${this.cfg.locale}/${encodeURIComponent(id)}`;
+    return `created-recipes/${this.site.locale}/${encodeURIComponent(id)}`;
   }
 
   // POST a blank Created Recipe and return its id.
   async createRecipe(name: string): Promise<string> {
-    const { data } = await this.request("POST", `created-recipes/${this.cfg.locale}`, { body: { recipeName: name } });
+    const { data } = await this.request("POST", `created-recipes/${this.site.locale}`, { body: { recipeName: name } });
     const id = asRecord(data)?.recipeId;
     if (typeof id !== "string" || !id) throw new CookidooError("api", 200, "Create returned no recipeId");
     return id;
@@ -57,7 +56,7 @@ export class CookidooClient {
     const timestamp = Math.floor(Date.now() / 1000);
     let signature: unknown;
     try {
-      const { data } = await this.request("POST", `created-recipes/${this.cfg.locale}/image/signature`, { body: { timestamp, source: "uw" } });
+      const { data } = await this.request("POST", `created-recipes/${this.site.locale}/image/signature`, { body: { timestamp, source: "uw" } });
       signature = asRecord(data)?.signature;
     } catch (e) {
       // Only an API answer is a signing failure; a login failure keeps its own stage.
@@ -101,7 +100,7 @@ export class CookidooClient {
   }
 
   async listRecipes(): Promise<{ items: RecipeSummary[]; limit?: number }> {
-    const { data } = await this.request("GET", `created-recipes/${this.cfg.locale}`, { accept: FULL_VIEW_ACCEPT });
+    const { data } = await this.request("GET", `created-recipes/${this.site.locale}`, { accept: FULL_VIEW_ACCEPT });
     const body = asRecord(data);
     if (!Array.isArray(body?.items)) throw new CookidooError("api", 200, "The recipe list came back without an items list");
     const items = body.items;
@@ -117,14 +116,14 @@ export class CookidooClient {
     };
   }
 
-  // Authenticated JSON request against https://cookidoo.<country>/<path>.
+  // Authenticated JSON request against https://<site host>/<path>.
   // DELETE is used only by deleteRecipe, which deletes one recipe by id.
   private async request(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, opts: { body?: unknown; accept?: string } = {}): Promise<{ status: number; data: unknown }> {
-    let { res, text } = await this.send(method, path, opts, await this.session.accessToken());
+    const token = await this.tokens.accessToken();
+    let { res, text } = await this.send(method, path, opts, token);
     // The cached token can be rejected before it expires (a login elsewhere, say): renew once and resend.
     if (res.status === 401) {
-      await this.session.renew();
-      ({ res, text } = await this.send(method, path, opts, await this.session.accessToken()));
+      ({ res, text } = await this.send(method, path, opts, await this.tokens.accessToken(token)));
     }
     if (!res.ok) {
       // Cookidoo reports failed text moderation only in the error body text.

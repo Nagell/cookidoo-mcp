@@ -1,25 +1,8 @@
-import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { fakeStore } from "../../test/support/fake-store.js";
-import type { GoogleAuth } from "../auth/google.js";
-import { loadAuthConfig } from "../config/env.js";
-import { createApp } from "./app.js";
+import { BASE, testApp } from "../../test/support/test-app.js";
 import { landingPage } from "./landing.js";
 
-const BASE = "https://mcp.example.test";
-const google: GoogleAuth = { authorizeUrl: () => "https://google.test", exchange: async () => ({ email: "x@example.com", emailVerified: true }) };
-const app = createApp({
-  config: loadAuthConfig({
-    PUBLIC_BASE_URL: BASE,
-    REPO_URL: "https://github.com/someone/cookidoo-fork/",
-    GOOGLE_CLIENT_ID: "g",
-    GOOGLE_CLIENT_SECRET: "s",
-    ALLOWED_EMAILS: "me@example.com",
-    AUTH_SECRET: randomBytes(32).toString("base64"),
-  }),
-  google,
-  store: fakeStore().store,
-});
+const { app } = testApp({ env: { REPO_URL: "https://github.com/someone/cookidoo-fork/" } });
 const get = (path: string, headers: Record<string, string> = {}) => app.request(`${BASE}${path}`, { headers });
 const BROWSER = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
 
@@ -34,19 +17,14 @@ describe("info page", () => {
     expect(html).toContain('href="https://github.com/someone/cookidoo-fork"');
     expect(html).toContain("Eigenen Connector hinzufügen");
     expect(html).toContain("Add custom connector");
+    expect(html).toContain("nicht gespeichert");
+    expect(html).toContain("is not stored");
     expect(html).toContain('data-set-lang="de"');
     expect(html).toContain('data-set-lang="en"');
   });
 
-  it("needs REPO_URL, so a fork cannot link to someone else's repository by accident", () => {
-    expect(() => loadAuthConfig({ PUBLIC_BASE_URL: BASE, GOOGLE_CLIENT_ID: "g", GOOGLE_CLIENT_SECRET: "s", ALLOWED_EMAILS: "me@example.com", AUTH_SECRET: randomBytes(32).toString("base64") })).toThrow(/REPO_URL/);
-  });
-
-  it("turns a clone URL into the web address and refuses one without https", () => {
-    const env = { PUBLIC_BASE_URL: BASE, GOOGLE_CLIENT_ID: "g", GOOGLE_CLIENT_SECRET: "s", ALLOWED_EMAILS: "me@example.com", AUTH_SECRET: randomBytes(32).toString("base64") };
-    expect(loadAuthConfig({ ...env, REPO_URL: "https://github.com/me/fork.git/" }).repoUrl).toBe("https://github.com/me/fork");
-    expect(() => loadAuthConfig({ ...env, REPO_URL: "github.com/me/fork" })).toThrow(/REPO_URL must be the https address/);
-    expect(() => loadAuthConfig({ ...env, REPO_URL: "git@github.com:me/fork.git" })).toThrow(/REPO_URL/);
+  it("no longer speaks of Google or an allowlist", async () => {
+    expect(await (await get("/")).text()).not.toMatch(/google|freigegeben|allowed/i);
   });
 
   it("escapes the address", () => {

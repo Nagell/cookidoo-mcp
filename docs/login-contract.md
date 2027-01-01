@@ -70,7 +70,7 @@ Errors have the form `{"error": "<code>"}`:
 
 | Status | `error` | Meaning | What the page does |
 | --- | --- | --- | --- |
-| 400 | `invalid_input` | a field is missing or the country is unknown | show the message, keep the form |
+| 400 | `invalid_input` | a field is missing, the email does not look like one or the country is unknown | show the message, keep the form |
 | 401 | `invalid_credentials` | Cookidoo refused email or password | message, keep the email, empty the password and put the cursor there |
 | 404 | `nothing_stored` | only for `account`: no data is stored for this account | replace the form with the message |
 | 409 | `different_account` | only for `renew`: this is another Cookidoo account | message, keep the form |

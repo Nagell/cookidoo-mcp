@@ -1,11 +1,10 @@
 // OAuth metadata: the protected resource (/mcp) and the authorization server.
 
 import type { Context, Hono } from "hono";
-import type { AuthVariables, OAuthDeps } from "./shared.js";
+import type { AppDeps, AppEnv } from "../deps.js";
 
-// The two .well-known metadata routes Claude reads first.
-export function mountMetadata<E extends { Variables: AuthVariables }>(app: Hono<E>, deps: OAuthDeps): void {
-  const { config } = deps;
+// The two .well-known metadata routes an AI client reads first.
+export function mountMetadata(app: Hono<AppEnv>, { config }: AppDeps): void {
   const protectedResource = (c: Context) =>
     c.json({
       resource: config.resource,
@@ -25,6 +24,7 @@ export function mountMetadata<E extends { Variables: AuthVariables }>(app: Hono<
       grant_types_supported: ["authorization_code", "refresh_token"],
       code_challenge_methods_supported: ["S256"],
       token_endpoint_auth_methods_supported: ["none"],
+      authorization_response_iss_parameter_supported: true,
     }),
   );
 }

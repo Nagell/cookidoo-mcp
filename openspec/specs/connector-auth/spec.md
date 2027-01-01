@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How Claude connects to the server: a stateless OAuth 2.1 authorization server (metadata, dynamic client registration, PKCE) that signs users in with Google, lets only allowlisted emails through and protects `/mcp` with bearer tokens.
+How AI clients such as Claude connect to the server: an OAuth 2.1 authorization server (metadata, dynamic client registration, PKCE) that signs users in with their own Cookidoo account and protects `/mcp` with bearer tokens.
 
 ## Requirements
 

@@ -25,7 +25,7 @@ describe("image on the tools", () => {
 
   async function connect(store = fakeStore().store) {
     const server = new McpServer({ name: "test", version: "0" });
-    registerTools(server, { store, checkRate: () => {}, lookup: publicDns });
+    registerTools(server, { store, checkRate: () => {}, accountLink: async () => "", lookup: publicDns });
     const [a, b] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: "c", version: "0" });
     await Promise.all([server.connect(a), client.connect(b)]);

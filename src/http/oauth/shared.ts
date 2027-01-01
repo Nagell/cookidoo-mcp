@@ -1,14 +1,13 @@
-// Shared parts of the OAuth 2.1 server for Claude custom connectors: token lifetimes,
+// Shared parts of the OAuth 2.1 server for AI clients: token lifetimes,
 // redirect URI checks, PKCE, error pages and token issuing. The routes live next to this file.
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Context } from "hono";
-import type { AuthConfig } from "../../config/env.js";
-import { seal, sign, verify, type Claims } from "../../auth/tokens.js";
-import type { GoogleAuth } from "../../auth/google.js";
+import type { ConnectionAccess } from "../../auth/access.js";
+import type { ServerConfig } from "../../config/env.js";
+import { seal, verify, type Claims } from "../../auth/tokens.js";
 
 export const CODE_TTL = 60;
-export const PENDING_TTL = 600;
 const ACCESS_TTL = 3600;
 const REFRESH_TTL = 30 * 24 * 3600;
 // Unix time in seconds, as JWT claims use it.
@@ -16,20 +15,12 @@ export const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 // Absolute end of a sign-in: refreshing never extends a session past this.
 export const SESSION_MAX = 90 * 24 * 3600;
-export const NONCE_COOKIE = "oauth_nonce";
-const CLAUDE_CALLBACKS = new Set([
+const CLIENT_CALLBACKS = new Set([
   "https://claude.ai/api/mcp/auth_callback",
   "https://claude.com/api/mcp/auth_callback",
+  // ChatGPT uses this fixed address only because the server announces `iss` (design D13).
+  "https://chatgpt.com/connector_platform_oauth_redirect",
 ]);
-
-export interface OAuthDeps {
-  config: AuthConfig;
-  google: GoogleAuth;
-}
-
-export interface AuthVariables {
-  user: string;
-}
 
 // The URL, or undefined when the text is not one.
 function parseUrl(value: string): URL | undefined {
@@ -41,16 +32,16 @@ function parseUrl(value: string): URL | undefined {
 }
 
 // http://localhost or 127.0.0.1/[::1], which native clients may register with any port.
-function isLoopback(url: URL): boolean {
+export function isLoopback(url: URL): boolean {
   return (
     url.protocol === "http:" &&
     ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
   );
 }
 
-// Claude's callbacks and loopback URIs only; anything else is refused at /register.
+// The callbacks of Claude and ChatGPT and loopback URIs only; anything else is refused at /register.
 export function isAllowedRedirectUri(uri: string): boolean {
-  if (CLAUDE_CALLBACKS.has(uri)) return true;
+  if (CLIENT_CALLBACKS.has(uri)) return true;
   const url = parseUrl(uri);
   return url !== undefined && isLoopback(url) && url.hash === "";
 }
@@ -87,7 +78,7 @@ export function safeEqual(a: string, b: string): boolean {
 // A small HTML page for errors shown to the user in the browser.
 export function page(
   c: Context,
-  status: 400 | 403,
+  status: 400,
   title: string,
   text: string,
 ): Response {
@@ -108,46 +99,44 @@ export function oauthError(
   return c.json({ error, error_description: description }, status);
 }
 
-// A redirect back to the client with the given query parameters.
-export function redirectWith(
+// The address that brings a code or an error back to the client. Always names this server
+// (`iss`, RFC 9207), so a client cannot take the answer for one of another server.
+export function redirectToClient(
+  config: ServerConfig,
   uri: string,
   params: Record<string, string | undefined>,
 ): string {
   const url = new URL(uri);
-  for (const [k, v] of Object.entries(params))
+  for (const [k, v] of Object.entries({ ...params, iss: config.baseUrl }))
     if (v !== undefined) url.searchParams.set(k, v);
   return url.toString();
 }
 
 // The verified claims of a client_id (its redirect_uris and client_name), or undefined if the id is not ours.
 export async function readClient(
-  deps: OAuthDeps,
+  config: ServerConfig,
   clientId: string,
 ): Promise<Claims | undefined> {
   try {
-    return await verify(deps.config.keys, "cid", clientId);
+    return await verify(config.keys, "cid", clientId);
   } catch {
     return undefined;
   }
 }
 
 // sessionEnd: unix seconds after which this sign-in's refresh tokens stop working.
-export async function issueTokens(deps: OAuthDeps, email: string, clientId: string, sessionEnd = nowSeconds() + SESSION_MAX) {
-  const { config } = deps;
-  const accessToken = await sign(
-    config.keys,
-    "at",
-    { sub: email, client_id: clientId },
-    {
-      ttlSeconds: ACCESS_TTL,
-      audience: config.resource,
-      issuer: config.baseUrl,
-    },
-  );
+export async function issueTokens(config: ServerConfig, { user, connection, key }: ConnectionAccess, clientId: string, sessionEnd = nowSeconds() + SESSION_MAX) {
+  // Both are encrypted: the client must not be able to read the connection's key.
+  const claims = { user, connection, key, client_id: clientId };
+  const accessToken = await seal(config.keys, "at", claims, {
+    ttlSeconds: ACCESS_TTL,
+    audience: config.resource,
+    issuer: config.baseUrl,
+  });
   const refreshToken = await seal(
     config.keys,
     "rt",
-    { sub: email, client_id: clientId, session_end: sessionEnd },
+    { ...claims, session_end: sessionEnd },
     { ttlSeconds: Math.max(1, Math.min(REFRESH_TTL, sessionEnd - nowSeconds())) },
   );
   return {
@@ -157,6 +146,3 @@ export async function issueTokens(deps: OAuthDeps, email: string, clientId: stri
     refresh_token: refreshToken,
   };
 }
-
-// Google sends the user back here after sign-in.
-export const googleRedirectUri = (config: AuthConfig) => `${config.baseUrl}/google/callback`;

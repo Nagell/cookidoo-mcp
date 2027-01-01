@@ -1,6 +1,9 @@
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cropSquare, downloadImage, findImages, MAX_IMAGE_BYTES } from "./images.js";
+import { pinnedFetch } from "./pinned-fetch.js";
+
+const blank = (width: number, height: number) => sharp({ create: { width, height, channels: 3, background: "#c84" }, limitInputPixels: false });
 
 const publicDns = async () => ["93.184.216.34"];
 const png = async (width: number, height: number) => new Uint8Array(await sharp({ create: { width, height, channels: 3, background: "#c84" } }).png().toBuffer());
@@ -12,6 +15,7 @@ function stubFetch(handler: (url: URL, init?: RequestInit) => Response | Promise
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -52,6 +56,32 @@ describe("downloadImage", () => {
     let calls = 0;
     const rebinding = async () => (++calls === 1 ? ["93.184.216.34"] : ["127.0.0.1"]);
     await expect(downloadImage("https://img.example/hop", rebinding)).rejects.toThrow(/not a public address/);
+  });
+
+  it("connects to the checked addresses only, whatever DNS answers later", async () => {
+    const body = await png(4, 4);
+    stubFetch((url) => (url.pathname === "/hop" ? new Response(null, { status: 302, headers: { location: "/img.png" } }) : new Response(body, { headers: { "content-type": "image/png" } })));
+    vi.mocked(pinnedFetch).mockClear();
+    const answers = [["93.184.216.34"], ["93.184.216.35", "2606:2800:220:1::1"], ["127.0.0.1"]];
+    const lookup = vi.fn(async () => answers.shift()!);
+    await downloadImage("https://img.example/hop", lookup);
+    // One lookup per hop, and the connection gets exactly its answer.
+    expect(lookup).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(pinnedFetch).mock.calls.map(([url, addresses]) => [url.pathname, addresses])).toEqual([["/hop", ["93.184.216.34"]], ["/img.png", ["93.184.216.35", "2606:2800:220:1::1"]]]);
+  });
+
+  it("refuses an address with a user name or password", async () => {
+    await expect(downloadImage("https://me:pw@img.example/a.png", publicDns)).rejects.toThrow(/user name or password/);
+  });
+
+  it("gives up when DNS does not answer in time, also after a redirect", async () => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, "timeout").mockImplementation(() => timeout(50));
+    stubFetch(() => new Response(null, { status: 302, headers: { location: "/next" } }));
+    const silent = () => new Promise<string[]>(() => undefined);
+    await expect(downloadImage("https://img.example/a.png", silent)).rejects.toMatchObject({ name: "TimeoutError" });
+    let calls = 0;
+    await expect(downloadImage("https://img.example/a.png", () => (++calls === 1 ? publicDns() : silent()))).rejects.toMatchObject({ name: "TimeoutError" });
   });
 
   it("stops after three redirects", async () => {
@@ -103,6 +133,39 @@ describe("cropSquare", () => {
     const clear = await sharp({ create: { width: 20, height: 20, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer();
     const { data } = await sharp(await cropSquare(new Uint8Array(clear))).raw().toBuffer({ resolveWithObject: true });
     expect([...data.subarray(0, 3)].every((v) => v > 240)).toBe(true);
+  });
+
+  it("refuses a small file with too many pixels before decoding it", async () => {
+    const bomb = new Uint8Array(await blank(10_000, 6_000).png().toBuffer());
+    expect(bomb.byteLength).toBeLessThan(1_000_000);
+    await expect(cropSquare(bomb)).rejects.toThrow("The image has too many pixels (10000 × 6000); at most 50 megapixels are possible");
+  }, 20_000);
+
+  it("takes the largest photo of a 50-megapixel phone", async () => {
+    const photo = new Uint8Array(await blank(8_192, 6_144).jpeg().toBuffer());
+    expect(await sharp(await cropSquare(photo)).metadata()).toMatchObject({ width: 2000, height: 2000 });
+  }, 20_000);
+
+  it("refuses other formats, whatever they call themselves", async () => {
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>');
+    for (const [name, bytes] of [["svg", svg], ["gif", await blank(10, 10).gif().toBuffer()], ["tiff", await blank(10, 10).tiff().toBuffer()]] as const) {
+      await expect(cropSquare(new Uint8Array(bytes)), name).rejects.toThrow(`Image must be JPEG, PNG or WebP, got "${name}"`);
+    }
+  });
+
+  it("works on one image at a time, and a broken one does not stop the next", async () => {
+    const photo = await png(2_000, 2_000);
+    let most = 0;
+    const watch = () => {
+      most = Math.max(most, sharp.counters().process);
+    };
+    sharp.queue.on("change", watch);
+    const timer = setInterval(watch, 1);
+    const results = await Promise.allSettled([photo, photo, new Uint8Array([1, 2, 3]), photo, photo].map((bytes) => cropSquare(bytes)));
+    clearInterval(timer);
+    sharp.queue.off("change", watch);
+    expect(results.map((r) => r.status)).toEqual(["fulfilled", "fulfilled", "rejected", "fulfilled", "fulfilled"]);
+    expect(most).toBe(1);
   });
 
   it("rejects bytes that are not an image", async () => {

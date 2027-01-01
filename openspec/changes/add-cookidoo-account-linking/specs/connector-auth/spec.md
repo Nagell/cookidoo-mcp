@@ -12,7 +12,7 @@ An authorization code SHALL only be issued after a successful Cookidoo login on 
 - **THEN** the server issues no code and the user can try again
 
 ### Requirement: Encrypted connector tokens and revocation
-Authorization codes, access tokens and refresh tokens SHALL be encrypted with `AUTH_SECRET`, carry their own expiry, the connection id and its key, and SHALL NOT be kept in the database.
+Authorization codes, access tokens and refresh tokens SHALL be encrypted with `AUTH_SECRET`, carry their own expiry, the user id, the connection id and its key, and SHALL NOT be kept in the database. An authorization code SHALL work once; only its random id is remembered until it expires.
 
 #### Scenario: Token exchange with PKCE
 - **WHEN** Claude exchanges a code with the correct `code_verifier` within 60 seconds
@@ -22,13 +22,32 @@ Authorization codes, access tokens and refresh tokens SHALL be encrypted with `A
 - **WHEN** the verifier does not match or the code is older than 60 seconds
 - **THEN** the token endpoint returns `invalid_grant`
 
+#### Scenario: Code used twice
+- **WHEN** a code that was already exchanged is sent again, or several times at once
+- **THEN** only the first exchange gets tokens, and every other gets `invalid_grant`
+
+#### Scenario: Code in the wrong hands
+- **WHEN** someone sends a code with a wrong verifier, or for another client or redirect address
+- **THEN** they get `invalid_grant`, and the code still works for the client it belongs to
+
 #### Scenario: Connection deleted
 - **WHEN** a token is used whose connection no longer exists
-- **THEN** `/mcp` answers 401, the token endpoint returns `invalid_grant`, and Claude must sign in again. The connection is looked up on every request, so this takes effect at once
+- **THEN** `/mcp` answers a `POST` with 401, the token endpoint returns `invalid_grant`, and Claude must sign in again. The connection is looked up on every `POST`, so this takes effect at once
 
 #### Scenario: Global revocation
 - **WHEN** `AUTH_SECRET` is rotated and redeployed
 - **THEN** all existing client_ids, codes and tokens become invalid, Claude must reconnect and every user logs in to Cookidoo again
+
+### Requirement: Only POST on /mcp
+`/mcp` SHALL answer every method except `POST` with 405 and `Allow: POST` when the token is valid, without using the database. It SHALL NOT offer an event stream.
+
+#### Scenario: Idle client
+- **WHEN** a connected client sends `GET` to open an event stream
+- **THEN** it gets 405, does not try again, and the database can pause
+
+#### Scenario: Looking for the sign-in
+- **WHEN** a client sends `GET` without a valid token
+- **THEN** the server answers 401 with `WWW-Authenticate`, as for a `POST`
 
 ### Requirement: Issuer in the sign-in answer
 The metadata SHALL contain `authorization_response_iss_parameter_supported: true`, and every redirect back to a client, with a code or an error, SHALL contain `iss` with exactly the `issuer` from the metadata.
@@ -36,6 +55,10 @@ The metadata SHALL contain `authorization_response_iss_parameter_supported: true
 #### Scenario: Successful sign-in
 - **WHEN** the server redirects back with a code
 - **THEN** the address also contains `state` and `iss`
+
+#### Scenario: Refused request
+- **WHEN** a known client asks without PKCE S256, for another response type or for another resource
+- **THEN** the server redirects back with `error`, `state` and `iss`
 
 ## MODIFIED Requirements
 

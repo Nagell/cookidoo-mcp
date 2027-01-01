@@ -1,4 +1,4 @@
-// The conventions every recipe tool description carries, in the configured label language.
+// The conventions every recipe tool description carries, in the user's label language.
 
 import type { Labels } from "../i18n/index.js";
 

@@ -13,6 +13,19 @@ on:
 jobs:
   typecheck-and-test:
     runs-on: ubuntu-latest
+    # An empty database for the migrations and the store tests.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -23,5 +36,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
       - name: Skill download matches skills/cookidoo/
         run: python3 scripts/pack-skill.py && git ls-files --error-unmatch skills/cookidoo.skill && git diff --exit-code skills/cookidoo.skill
