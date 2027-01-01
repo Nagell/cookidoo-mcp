@@ -123,7 +123,7 @@ The user has to log in again if an instance dies between refresh and save, or if
 
 `refresh_expires_at` comes from introspection. If that fails, the refresh still counts and the value is set to 30 days from now.
 
-A timeout or 5xx from Cookidoo keeps the stored tokens. After a refusal, the server reads the row once more: if another instance has saved newer tokens, it uses those. Only otherwise is the connection marked as expired.
+Only `invalid_grant` counts as a refusal. A timeout, a 5xx or a 400 or 401 without this code, for example the page of a proxy or bot check, keeps the stored tokens. After a refusal, the server reads the row once more: if another instance has saved newer tokens, it uses those. Only otherwise is the connection marked as expired.
 
 ### D7. Links from the chat to the account page
 

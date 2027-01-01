@@ -150,6 +150,16 @@ function sessionTests(newStore: () => AccountStore) {
     expect(fake.calls.refresh).toBe(1);
   });
 
+  it("keeps the login when something in between answers 400 with a page", async () => {
+    const opts: FakeOptions = { refreshStatus: 400, refreshBody: "<html>Checking your browser</html>" };
+    cookidoo(opts);
+    const access = await linked();
+    expect(await failure((await open(access)).accessToken())).toMatchObject({ name: "CookidooError", stage: "refresh" });
+    expect(await stored(access)).toMatchObject({ refreshToken: "refresh-old", expired: false });
+    opts.refreshStatus = undefined;
+    expect(await (await open(access)).accessToken()).toBe("access-2");
+  });
+
   it("uses newer tokens that were saved while Cookidoo refused the old ones", async () => {
     const access = await linked();
     cookidoo({ refreshOk: false });

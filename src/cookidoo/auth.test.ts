@@ -163,7 +163,13 @@ describe("token endpoints", () => {
       return refreshTokens(oidc, "old").catch((e: unknown) => e);
     };
     expect(await refresh({ refreshOk: false })).toBeInstanceOf(RefreshRefusedError);
-    for (const opts of [{ refreshStatus: 503 }, { refreshStatus: 429 }, { refreshStatus: 403 }, { refreshStatus: 401, refreshBody: '{"error":"invalid_client"}' }]) {
+    const html = "<html>Checking your browser</html>";
+    for (const opts of [
+      ...[503, 429, 403].map((refreshStatus) => ({ refreshStatus })),
+      { refreshStatus: 401, refreshBody: '{"error":"invalid_client"}' },
+      // From a proxy or bot check, not from Cookidoo's token service.
+      ...[400, 401].flatMap((refreshStatus) => [html, "", "{}", '{"error":{"code":1}}'].map((refreshBody) => ({ refreshStatus, refreshBody }))),
+    ]) {
       const error = await refresh(opts);
       expect(error).toMatchObject({ name: "CookidooError", stage: "refresh", status: opts.refreshStatus });
     }
