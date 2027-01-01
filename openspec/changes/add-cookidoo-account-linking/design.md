@@ -4,23 +4,22 @@
 
 The first change ruled out a database and hosting other people's accounts. This change reverses both.
 
-Measured on 2027-01-01 with a real login through the app client (`mobile-android`):
+Measured on 2027-01-01 with real logins through the app client (`mobile-android`):
 
 | Item | Result |
 | --- | --- |
 | Access token | 12 hours (`expires_in` 43200) |
 | Refresh token | opaque, 30 days (introspection: `exp - iat` = 2592000 s) |
-| Refresh | works, and returns a new refresh token |
-| Introspection and revocation | both answer 200 to the public client |
+| Refresh | returns a new refresh token with a new 30 days (the end moved by 21 s after a 20 s wait) |
+| Previous refresh token after a refresh | refused (`invalid_grant`); the new one keeps working |
+| Revocation | the refresh token is refused afterwards, but an access token already issued still works until its 12 hours are over |
+| Sites | a token from a login for Germany lists recipes on `cookidoo.de` (`de-DE`), `cookidoo.co.uk` (`en-GB`), `cookidoo.at` (`de-AT`) and `cookidoo.ch` (`de-CH`) |
+| `cookidoo.de` with `en-GB` | refused with a redirect (307) |
+| Introspection | answers the public client |
 | Account id | the token response has `sub` and `identity_id` |
 | Device login (`device_authorization_endpoint`) | refused: `unauthorized_client`, only DEVICE clients |
 
-Not known, and part of the tasks:
-
-- whether a refresh starts a new 30 days or keeps the first end date
-- whether a revoked token is really refused, and whether the previous refresh token still works after a refresh
-- whether `sub` is the same at every login and after a change of email
-- whether a token from a login for one country works on the site of another
+Not tested: whether `sub` is the same at the next login (OpenID Connect requires it) and after a change of email, and creating a recipe on the Austrian and Swiss sites.
 
 From Neon's documentation (read 2027-01-01):
 
@@ -75,7 +74,7 @@ Rejected: one server key for all rows. It is simpler and allows one login for se
 
 Google sign-in only existed to check the allowlist. Without the list, a successful Cookidoo login is proof enough, needs no Google account and saves a step.
 
-The token response carries an account id (`sub`). It is the key of the user's record, because an account id normally survives a change of email. Two test logins can show that it is stable between logins, not that it survives such a change. If it does not, the user starts with a new record. The email comes from the ID token, not from the form, and is stored next to it, to show which account is linked and to reach users after an incident. It is updated on every login.
+The token response carries an account id (`sub`). It is the key of the user's record, because an account id normally survives a change of email. If it does not, the user starts with a new record. The email comes from the ID token, not from the form, and is stored next to it, to show which account is linked and to reach users after an incident. It is updated on every login.
 
 What Google also did, and what replaces it:
 
@@ -93,7 +92,7 @@ What Google also did, and what replaces it:
 - `login_attempts`: `email_hash`, `ip_hash`, `at`. Both are keyed hashes. Deleting an account does not remove them, or it would reset the limits.
 - `used_tickets`: `id`, `expires_at`; removed after expiry
 
-A site is a pair of country and locale, because Cookidoo's addresses need both to fit (`cookidoo.de` with `de-DE`, `cookidoo.co.uk` with `en-GB`). Storing them separately would allow pairs that do not exist. The site also selects the label language. The list starts with these two; others are added once login, create and read were tested there. The web editor opened the same recipe on both sites with one account, so the site is a setting of the user and not of the connection. If a token turns out to work only for the country it was issued for, changing the site asks for a new login.
+A site is a pair of country and locale, because Cookidoo's addresses need both to fit (`cookidoo.de` with `de-DE`, `cookidoo.co.uk` with `en-GB`). Storing them separately would allow pairs that Cookidoo refuses. The site also selects the label language. The list starts with Germany, Austria, Switzerland (German) and the United Kingdom; others are added once login, create and read were tested there. One token works on all four, so the site is a setting of the user and can change without a new login.
 
 A daily job (Vercel cron, protected by `CRON_SECRET`) deletes attempts older than an hour, expired tickets, connections whose Cookidoo login ended more than 30 days ago, and users without a connection. Cleaning up only when somebody logs in would keep data forever on a quiet server.
 
@@ -117,7 +116,7 @@ The user has to log in again if an instance dies between refresh and save, or if
 
 `refresh_expires_at` comes from introspection. If that fails, the refresh still counts and the value is set to 30 days from now.
 
-A timeout or 5xx from Cookidoo keeps the stored tokens. Only a refusal marks the connection as expired.
+A timeout or 5xx from Cookidoo keeps the stored tokens. After a refusal, the server reads the row once more: if another instance has saved newer tokens, it uses those. Only otherwise is the connection marked as expired.
 
 ### D7. Links from the chat to the account page
 
@@ -128,7 +127,7 @@ Whoever opens the link first gets in, so the tool text says not to share it. The
 With a ticket, the page can also:
 
 - log in to Cookidoo again for an expired connection with the same key, so the AI client keeps working without reconnecting. It must be the same Cookidoo account. Tool errors for an expired login carry such a link.
-- revoke the Cookidoo token when this connection is disconnected or everything is deleted. Other connections of the user have other keys, so they are only deleted.
+- revoke the Cookidoo token when this connection is disconnected or everything is deleted. Other connections of the user have other keys, so they are only deleted. Cookidoo accepts an access token for up to 12 hours after the revocation, but the only copies are deleted with the connection.
 
 Without a ticket (the user typed `/account`), the page asks for the Cookidoo login. This form gets its own sealed request and cookie, and counts toward the login limits. The tokens from that login only prove who the user is and are revoked at once. If the account is unknown, the page says that nothing is stored and creates nothing. Settings and deletion then work, but the server cannot decrypt the stored tokens of a connection to revoke them. Deleting the row destroys the only copy, which nobody could read, and Cookidoo lets it expire within 30 days. The page points this out and suggests opening it from the chat.
 
@@ -171,7 +170,7 @@ CI applies all files to an empty Postgres on every pull request, so a broken fil
 - **People type a Cookidoo password into a page that is not Vorwerk's.** Browsers may flag it as phishing, more so as it is now the first page of the sign-in.
 - **Cloudflare or Vorwerk may block many logins from one server.** The server-wide limit helps; a block would hit every user.
 - **Vorwerk's terms** may not allow this, and a public instance is easier to notice than a private one.
-- **The 30 days may not extend** → a login about once a month.
+- **A new login is needed** after 30 days without use, and at the latest after 90 days (D2).
 - **A sign-in link sent by someone else** could connect the victim's Cookidoo account to the sender's AI client, if that client does not check who started the sign-in. Only Claude's and local addresses are allowed as targets, and the form shows the target, but this rests partly on Claude.
 - **Neon's free plan can run out.** 100 compute hours are 400 hours at the smallest size, and a month has about 720. Every request keeps the database awake for 5 more minutes, so steady use, or a stranger sending one login every few minutes, can stop the server for everyone until the next month. Normal use is far below that, so the owner accepts this. The compute size is fixed at the minimum.
 - **Shared image search.** All users share Openverse's anonymous limit (reported as 200 searches a day). When it is used up, `find_image` fails and recipes still work.

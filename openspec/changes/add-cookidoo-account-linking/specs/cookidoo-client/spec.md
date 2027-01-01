@@ -20,8 +20,12 @@ The server SHALL authenticate to Cookidoo using the same flow as the Cookidoo mo
 - **THEN** exactly one refresh runs, and the others use its result or ask to try again after 20 seconds; a rotated refresh token replaces the old one, and a response without one keeps the old one
 
 #### Scenario: Refresh rejected
-- **WHEN** Cookidoo refuses the refresh token
+- **WHEN** Cookidoo refuses the refresh token and no newer tokens were saved meanwhile
 - **THEN** the tool returns an error that asks the user to log in again and carries a link to `/account` with a ticket, and no login is attempted
+
+#### Scenario: Refresh lost to another instance
+- **WHEN** Cookidoo refuses the refresh token because another instance already replaced it
+- **THEN** the server uses the newer stored tokens and the user notices nothing
 
 #### Scenario: Cookidoo unreachable during refresh
 - **WHEN** the refresh times out or Cookidoo answers 5xx

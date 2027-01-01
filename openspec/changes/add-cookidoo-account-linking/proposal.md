@@ -12,7 +12,7 @@ Everyone on the allowlist writes recipes into one Cookidoo account, the one in t
 - An `/account` page lets users change their Cookidoo site (country and language), see their connections, disconnect one, or delete everything after a confirmation.
 - A new tool, `account_settings`, gives the user a link to that page from the chat.
 - The page says in plain words what is stored, and an accordion holds the details and the disclaimer.
-- Every tool call uses the Cookidoo account and site of the user who makes it. Germany and the United Kingdom are offered first, because only these were ever tested.
+- Every tool call uses the Cookidoo account and site of the user who makes it. Germany, Austria, Switzerland (German) and the United Kingdom are offered first, because one login was tested on all four.
 - A daily job removes expired data.
 - Database changes are applied automatically during the production deployment.
 - Image downloads close a known gap (scan finding s4-5) that mattered less while only friends could use the server.

@@ -2,8 +2,8 @@
 
 ## 1. Checks before building
 
-- [ ] 1.1 With two real logins: both return the same `sub`, a revoked refresh token is refused, and it is known whether the previous refresh token works after a refresh
-- [ ] 1.2 With the same logins: a token issued for Germany lists recipes on `cookidoo.co.uk` with `en-GB`; otherwise changing the site needs a new login
+- [x] 1.1 Real logins: a refresh starts a new 30 days, the previous refresh token is refused, revocation works for the refresh token (results in `design.md`)
+- [x] 1.2 One token lists recipes on the German, Austrian, Swiss and British site
 
 ## 2. Storage
 
@@ -24,7 +24,7 @@
 - [ ] 4.1 Split `CiamSession` into login (email and password in, tokens out) and a session over stored tokens
 - [ ] 4.2 Refresh under the lease, save before use, record `refresh_expires_at` from introspection
 - [ ] 4.3 One client per connection with the user's site and labels; remove the shared store in `api/index.ts`
-- [ ] 4.4 Tests: two users never share tokens, two instances refresh once, a 5xx keeps the tokens, a refusal asks for a new login, a slow refresh keeps its lease, a connection deleted during a refresh leaves no token behind
+- [ ] 4.4 Tests: two users never share tokens, two instances refresh once, a 5xx keeps the tokens, a refusal asks for a new login unless newer tokens were saved, a slow refresh keeps its lease, a connection deleted during a refresh leaves no token behind
 
 ## 5. Pages and tool
 
@@ -46,9 +46,9 @@
 ## 7. Release
 
 - [ ] 7.1 Typecheck, tests and `openspec validate --all --strict` pass
-- [ ] 7.2 The owner has the notice and disclaimer checked and all variables are set; then merge (this deploys), link the owner's account, create and delete a test recipe in both sites from Claude
+- [ ] 7.2 The owner has the notice and disclaimer checked and all variables are set; then merge (this deploys), link the owner's account, create and delete a test recipe on all four sites from Claude
 - [ ] 7.3 Use the connector after the database slept for more than 5 minutes and note the delay
 - [ ] 7.4 A second person links an account and sees only their own recipes
 - [ ] 7.5 Change the site, disconnect and delete; check that the rows are gone
-- [ ] 7.6 After more than a day, record in `design.md` whether the 30 days extend
+- [ ] 7.6 Log in a second time and check that the same user record is found
 - [ ] 7.7 Remove the old `COOKIDOO_*`, `ALLOWED_EMAILS` and `GOOGLE_*` variables in Vercel, and delete the Google OAuth app
