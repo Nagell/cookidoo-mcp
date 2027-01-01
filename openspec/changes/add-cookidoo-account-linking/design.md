@@ -18,8 +18,12 @@ Measured on 2027-01-01 with real logins through the app client (`mobile-android`
 | Introspection | answers the public client |
 | Account id | the token response has `sub` and `identity_id` |
 | Device login (`device_authorization_endpoint`) | refused: `unauthorized_client`, only DEVICE clients |
+| Wrong credentials (invented account) | `POST /login-srv/login` answers 302 back to the login page, `https://eu.login.vorwerk.com/ciam/login`, with `error=invalid_username_password` (and the typed email in `username`, so this address must not be logged) |
+| Refresh with an invented token | 400 with `{"error": "invalid_grant"}` |
+| Introspection and revocation of an invented token | 200 `{"active": false}` and 200 `OK` |
+| `market` in the login of Cookidoo's own pages | `de`, `at`, `ch`, and `gb` for `cookidoo.co.uk` |
 
-Not tested: whether `sub` is the same at the next login (OpenID Connect requires it) and after a change of email, and creating a recipe on the Austrian and Swiss sites.
+Not tested: what a blocked login looks like, what the ID token contains (the code expects the CIAM host as `iss`, `mobile-android` in `aud`, and `email`), whether `sub` is the same at the next login (OpenID Connect requires it) and after a change of email, and creating a recipe on the Austrian and Swiss sites.
 
 From Neon's documentation (read 2027-01-01):
 
@@ -158,7 +162,7 @@ The login page and the settings page are static files in `public/`, made by `add
 - `vercel.json` sets the headers of `/login/`, `/account/` and `/ui/`: the Content-Security-Policy from the page's design (D3), `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`. All addresses behind the pages send `Cache-Control: no-store`.
 - The info page at `/` gets the look of the two pages by loading the files in `/ui/`. Its inline CSS goes away.
 
-Today the login code reports wrong credentials and a blocked login with the same error. The contract needs them apart (`invalid_credentials`, `cookidoo_unavailable`), so this is looked at first. If Cookidoo's answers cannot be told apart, the answer is `invalid_credentials`.
+Today the login code reports wrong credentials and a blocked login with the same error. The contract needs them apart (`invalid_credentials`, `cookidoo_unavailable`), and Cookidoo tells them apart: a refusal carries `error=invalid_username_password` (see Context). Another error code, an error status, a bot check or a further step counts as `cookidoo_unavailable`. The login page again without any code cannot be told apart and counts as `invalid_credentials`.
 
 Until the pages exist, the endpoints are tested with the examples from the contracts.
 

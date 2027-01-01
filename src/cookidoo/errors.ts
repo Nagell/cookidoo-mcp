@@ -2,7 +2,7 @@
 
 import { snippet } from "./normalize.js";
 
-export type LoginStage = "discovery" | "login-page" | "credentials" | "token" | "refresh";
+export type LoginStage = "discovery" | "login-page" | "credentials" | "token" | "refresh" | "revoke" | "introspect";
 export type ImageStage = "image-signature" | "image-upload";
 type Stage = LoginStage | ImageStage | "api";
 
@@ -20,13 +20,34 @@ export class CookidooError extends Error {
   }
 }
 
+// Cookidoo refused email or password. Every other failed login is a plain CookidooError.
+export class InvalidCredentialsError extends CookidooError {
+  constructor(status: number) {
+    super("credentials", status, "Login rejected: check email and password");
+    this.name = "InvalidCredentialsError";
+  }
+}
+
+// Cookidoo refused the refresh token itself: it ended, was revoked or was already replaced.
+export class RefreshRefusedError extends CookidooError {
+  constructor(status: number) {
+    super("refresh", status, "Cookidoo refused the refresh token");
+    this.name = "RefreshRefusedError";
+  }
+}
+
 // Every outside call gets a timeout, so a stalled answer cannot hold the shared
 // login/refresh lock (and the tools of a warm instance) for Node's default 5 minutes.
 export async function timed<T>(call: (signal: AbortSignal) => Promise<T>, ms: number, stage: Stage, what: string): Promise<T> {
   try {
     return await call(AbortSignal.timeout(ms));
   } catch (e) {
-    if (e instanceof Error && e.name === "TimeoutError") throw new CookidooError(stage, 0, `${what} did not answer within ${ms / 1000} s`);
+    if (e instanceof Error && e.name === "TimeoutError") throw new CookidooError(stage, 0, `${what} did not answer within ${Math.ceil(ms / 1000)} s`);
+    // fetch reports a failed connection as a TypeError; its cause may name the reason (ECONNREFUSED, say).
+    if (e instanceof TypeError && e.cause !== undefined) {
+      const code = (e.cause as { code?: unknown } | null)?.code;
+      throw new CookidooError(stage, 0, `${what} could not be reached${typeof code === "string" ? ` (${code})` : ""}`);
+    }
     throw e;
   }
 }

@@ -22,7 +22,7 @@
 
 ## 4. Cookidoo session per connection
 
-- [ ] 4.1 Split `CiamSession` into login (email and password in, tokens out) and a session over stored tokens; find out with an invented email what Cookidoo answers to wrong credentials, and tell that apart from a blocked login
+- [x] 4.1 Split `CiamSession` into login (email and password in, tokens out) and a session over stored tokens; find out with an invented email what Cookidoo answers to wrong credentials, and tell that apart from a blocked login
 - [ ] 4.2 Refresh under the lease, save before use, record `refresh_expires_at` from introspection
 - [ ] 4.3 One client per connection with the user's site and labels; remove the shared store in `api/index.ts`
 - [ ] 4.4 Tests: two users never share tokens, two instances refresh once, a 5xx keeps the tokens, a refusal asks for a new login unless newer tokens were saved, a slow refresh keeps its lease, a connection deleted during a refresh leaves no token behind
