@@ -109,7 +109,7 @@ All queries go through one wrapper:
 - Only connection errors, timeouts and 5xx are retried. An SQL error or a 402 (limit reached) is not.
 - Every write is safe to repeat: inserts carry an id made by the server, updates set absolute values, and a lease names its owner.
 - If the database stays away, the page or tool says that the service is temporarily unavailable. No token is refreshed without a place to save it.
-- **An outage must not look like a sign-out.** `/mcp` looks up the connection on every request. If that lookup fails, it answers 503, never 401, and `/token` answers 503 `temporarily_unavailable`, never `invalid_grant`. Otherwise the AI client would drop a working connection, and its key with it.
+- **An outage must not look like a sign-out.** `/mcp` looks up the connection on every `POST`. If that lookup fails, it answers 503, never 401, and `/token` answers 503 `temporarily_unavailable`, never `invalid_grant`. Otherwise the AI client would drop a working connection, and its key with it.
 - If attempts cannot be counted, no login is sent to Cookidoo.
 - All steps of a Cookidoo login together may take 35 seconds, and the introspection and a revocation 4 seconds each, so that a login with a sleeping database still ends within the 60 seconds.
 
@@ -200,7 +200,7 @@ Open until a real test: which ChatGPT plans may use tools that write. OpenAI's d
 - **Vorwerk's terms** may not allow this, and a public instance is easier to notice than a private one.
 - **A new login is needed** after 30 days without use, and at the latest after 90 days (D2).
 - **A sign-in link sent by someone else** could connect the victim's Cookidoo account to the sender's AI client, if that client does not check who started the sign-in. Only Claude's, ChatGPT's and local addresses are allowed as targets, and the login page shows the target, but this rests partly on these clients.
-- **Neon's free plan can run out.** 100 compute hours are 400 hours at the smallest size, and a month has about 720. Every request keeps the database awake for 5 more minutes, so steady use, or a stranger sending one login every few minutes, can stop the server for everyone until the next month. Normal use is far below that, so the owner accepts this. The compute size is fixed at the minimum.
+- **Neon's free plan can run out.** 100 compute hours are 400 hours at the smallest size, and a month has about 720. Every request keeps the database awake for 5 more minutes, so steady use, or a stranger sending one login every few minutes, can stop the server for everyone until the next month. Normal use is far below that, so the owner accepts this. An idle AI client costs nothing: `/mcp` answers `GET` and `DELETE` with 405 before it asks the database, because clients would reopen an event stream after every cut and never let the database pause. The compute size is fixed at the minimum.
 - **Shared image search.** All users share Openverse's anonymous limit (reported as 200 searches a day). When it is used up, `find_image` fails and recipes still work.
 - **No way to block one person** except by changing the code. Accepted by the owner for now.
 - **Accounts without a password** (social login, if Cookidoo offers it) cannot be linked.

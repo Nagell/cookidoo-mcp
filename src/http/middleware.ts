@@ -34,6 +34,10 @@ export const requestLog: MiddlewareHandler = async (c, next) => {
 // AppEnv. The connection is looked up every time, so disconnecting takes effect at once. If the
 // database does not answer, this throws and app.ts answers 503: with a 401 the client would drop
 // a working connection, and its key with it.
+//
+// Only POST carries messages. A GET would open an event stream that never sends anything, and
+// clients open it again after every cut, which would keep the database awake. So everything else
+// gets 405 before the lookup, but after the token check: a GET may be looking for the sign-in.
 export function requireConnection({ config, accounts }: AppDeps): MiddlewareHandler<AppEnv> {
   const challenge = `Bearer resource_metadata="${config.baseUrl}/.well-known/oauth-protected-resource"`;
   return async (c, next) => {
@@ -41,6 +45,10 @@ export function requireConnection({ config, accounts }: AppDeps): MiddlewareHand
     const header = c.req.header("Authorization") ?? "";
     const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
     const access = token ? await readAccessToken(config, token) : undefined;
+    if (access && c.req.method !== "POST") {
+      c.header("Allow", "POST");
+      return c.json({ error: "method_not_allowed" }, 405);
+    }
     const store = accounts();
     const connection = access && (await store.useConnection(access.user, access.connection));
     if (!connection) {

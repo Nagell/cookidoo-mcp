@@ -24,11 +24,22 @@ Authorization codes, access tokens and refresh tokens SHALL be encrypted with `A
 
 #### Scenario: Connection deleted
 - **WHEN** a token is used whose connection no longer exists
-- **THEN** `/mcp` answers 401, the token endpoint returns `invalid_grant`, and Claude must sign in again. The connection is looked up on every request, so this takes effect at once
+- **THEN** `/mcp` answers a `POST` with 401, the token endpoint returns `invalid_grant`, and Claude must sign in again. The connection is looked up on every `POST`, so this takes effect at once
 
 #### Scenario: Global revocation
 - **WHEN** `AUTH_SECRET` is rotated and redeployed
 - **THEN** all existing client_ids, codes and tokens become invalid, Claude must reconnect and every user logs in to Cookidoo again
+
+### Requirement: Only POST on /mcp
+`/mcp` SHALL answer every method except `POST` with 405 and `Allow: POST` when the token is valid, without using the database. It SHALL NOT offer an event stream.
+
+#### Scenario: Idle client
+- **WHEN** a connected client sends `GET` to open an event stream
+- **THEN** it gets 405, does not try again, and the database can pause
+
+#### Scenario: Looking for the sign-in
+- **WHEN** a client sends `GET` without a valid token
+- **THEN** the server answers 401 with `WWW-Authenticate`, as for a `POST`
 
 ### Requirement: Issuer in the sign-in answer
 The metadata SHALL contain `authorization_response_iss_parameter_supported: true`, and every redirect back to a client, with a code or an error, SHALL contain `iss` with exactly the `issuer` from the metadata.
