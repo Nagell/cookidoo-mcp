@@ -106,7 +106,7 @@ All queries go through one wrapper:
 
 - One request may wait 15 seconds in total for the database, over all its queries. A query gets up to 4 seconds per attempt and up to 3 attempts with a short, growing, random pause. That is far more than the documented wake-up time.
 - The function ends after 60 seconds, and a Cookidoo call may take 20, an image upload 30. A refresh therefore only starts when at least 25 seconds are left, enough for the refresh and for saving; otherwise the tool asks to try again.
-- Only connection errors, timeouts and 5xx are retried. An SQL error or a 402 (limit reached) is not.
+- Only connection errors, timeouts, 5xx and transactions that Postgres ended because of another one (deadlock, serialization failure) are retried. Any other SQL error or a 402 (limit reached) is not.
 - Every write is safe to repeat: inserts carry an id made by the server, updates set absolute values, and a lease names its owner.
 - If the database stays away, the page or tool says that the service is temporarily unavailable. No token is refreshed without a place to save it.
 - **An outage must not look like a sign-out.** `/mcp` looks up the connection on every `POST`. If that lookup fails, it answers 503, never 401, and `/token` answers 503 `temporarily_unavailable`, never `invalid_grant`. Otherwise the AI client would drop a working connection, and its key with it.

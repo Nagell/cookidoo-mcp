@@ -377,6 +377,19 @@ describe.skipIf(!testDatabaseUrl)("in Postgres", () => {
     expect(await store.getConnection("anna", "c")).not.toBeNull();
   });
 
+  it("repeats the transaction that Postgres ended because of a deadlock", async () => {
+    await postgresStore(executor).link(newLink("anna"));
+    await postgresStore(executor).link(newLink("ben"));
+    const change = (id: string) => ({ text: "UPDATE users SET site = site || '+' WHERE id = $1", params: [id] });
+    const pause = { text: "SELECT pg_sleep(0.3)" };
+    await Promise.all([
+      new Database(executor).transaction([change("anna"), pause, change("ben")]),
+      new Database(executor).transaction([change("ben"), pause, change("anna")]),
+    ]);
+    // The ended one left nothing behind, so each change counts once.
+    expect((await db.pool.query("SELECT site FROM users")).rows).toEqual([{ site: "de-DE++" }, { site: "de-DE++" }]);
+  }, 20_000);
+
   it("passes an SQL error on without repeating it", async () => {
     let calls = 0;
     const counting: SqlExecutor = {
