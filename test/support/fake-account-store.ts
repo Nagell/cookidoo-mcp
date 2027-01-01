@@ -175,6 +175,10 @@ export function fakeAccountStore() {
       tickets.set(ticketId, expiresAt.getTime());
       return true;
     },
+    async isTicketUsed(ticketId) {
+      check();
+      return tickets.has(ticketId);
+    },
     async cleanUp() {
       check();
       const before = attempts.length;

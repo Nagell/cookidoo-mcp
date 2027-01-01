@@ -65,9 +65,9 @@ function extractRequestId(html: string): string | undefined {
 // One login. InvalidCredentialsError means Cookidoo refused email or password; any other
 // CookidooError means it did not answer or blocked the login, and names the stage.
 // The password is only in the one request to Cookidoo: never in an error, a log or a property.
-export async function loginToCookidoo(oidc: OidcEndpoints, { email, password, site }: Credentials): Promise<CookidooLogin> {
+export async function loginToCookidoo(oidc: OidcEndpoints, { email, password, site }: Credentials, totalMs = LOGIN_TOTAL_TIMEOUT_MS): Promise<CookidooLogin> {
   // All steps together stay below the time a request may run, so the caller can still answer.
-  const deadline = Date.now() + LOGIN_TOTAL_TIMEOUT_MS;
+  const deadline = Date.now() + totalMs;
   const timeLeft = () => Math.min(LOGIN_TIMEOUT_MS, Math.max(1, deadline - Date.now()));
   // fetch keeps no cookies across redirects, so the login follows each hop by hand
   // (redirect: "manual") and carries the CIAM session cookies per host in this jar.

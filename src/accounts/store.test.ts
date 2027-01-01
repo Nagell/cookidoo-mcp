@@ -253,6 +253,9 @@ function storeTests(setup: () => Harness) {
       const results = await Promise.all(Array.from({ length: 8 }, () => store.useTicket("t1", inDays(1))));
       expect(results.filter(Boolean)).toHaveLength(1);
       expect(await store.useTicket("t1", inDays(1))).toBe(false);
+      expect(await store.isTicketUsed("t1")).toBe(true);
+      // Looking does not use it up.
+      expect(await store.isTicketUsed("t2")).toBe(false);
       expect(await store.useTicket("t2", inDays(1))).toBe(true);
     });
   });

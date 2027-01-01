@@ -229,6 +229,10 @@ export function postgresStore(executor: SqlExecutor, budgetMs?: number): Account
       return row?.use_id === useId;
     },
 
+    async isTicketUsed(ticketId) {
+      return (await db.query("SELECT 1 FROM used_tickets WHERE id = $1", [ticketId])).length > 0;
+    },
+
     async cleanUp() {
       const [attempts, tickets, connections, users] = await db.transaction([
         { text: "DELETE FROM login_attempts WHERE at < now() - make_interval(secs => $1::int) RETURNING 1", params: [ATTEMPTS_KEPT_SECONDS] },

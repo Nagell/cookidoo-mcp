@@ -8,8 +8,9 @@ import {
   OAUTH_CLIENT_ID,
   OIDC_DISCOVERY_URL,
   REFRESH_TOKEN_TTL_MS,
+  SIDE_CALL_TIMEOUT_MS,
 } from "../constants/cookidoo.js";
-import { CookidooError, fetchText, parseJson, RefreshRefusedError, type LoginStage } from "./errors.js";
+import { CookidooError, fetchText, logCookidooFailure, parseJson, RefreshRefusedError, type LoginStage } from "./errors.js";
 import { asRecord, snippet } from "./normalize.js";
 
 export interface Tokens {
@@ -41,6 +42,14 @@ export async function discoverEndpoints(timeoutMs = LOGIN_TIMEOUT_MS): Promise<O
   const token = endpoint("token_endpoint");
   if (!authorization || !token) throw new CookidooError("discovery", res.status, "OIDC discovery document is missing endpoints");
   return { authorization, token, revocation: endpoint("revocation_endpoint"), introspection: endpoint("introspection_endpoint") };
+}
+
+// Gives the endpoints, asking Cookidoo only the first time. One per instance is enough.
+export type EndpointSource = (timeoutMs?: number) => Promise<OidcEndpoints>;
+
+export function keepEndpoints(): EndpointSource {
+  let kept: OidcEndpoints | undefined;
+  return async (timeoutMs) => (kept ??= await discoverEndpoints(timeoutMs));
 }
 
 // One form POST as the public app client. Errors never carry the body, which may hold tokens.
@@ -89,14 +98,26 @@ export async function refreshTokens(oidc: OidcEndpoints, refreshToken: string): 
 // Ends a refresh token at Cookidoo. Access tokens already issued work until they expire.
 export async function revokeRefreshToken(oidc: OidcEndpoints, refreshToken: string): Promise<void> {
   if (!oidc.revocation) throw new CookidooError("revoke", 0, "Cookidoo offers no revocation endpoint");
-  const answer = await postForm(oidc.revocation, { token: refreshToken, token_type_hint: "refresh_token" }, "revoke", "The token revocation");
+  const answer = await postForm(oidc.revocation, { token: refreshToken, token_type_hint: "refresh_token" }, "revoke", "The token revocation", SIDE_CALL_TIMEOUT_MS);
   if (!answer.ok) throw new CookidooError("revoke", answer.status, "Token revocation failed");
+}
+
+// Revokes a token nobody will keep. Returns whether Cookidoo confirmed it: a failure is only
+// logged, because the copy here is dropped either way and then expires at Cookidoo by itself.
+export async function tryRevoke(endpoints: EndpointSource, refreshToken: string): Promise<boolean> {
+  try {
+    await revokeRefreshToken(await endpoints(SIDE_CALL_TIMEOUT_MS), refreshToken);
+    return true;
+  } catch (e) {
+    logCookidooFailure("revoke", e);
+    return false;
+  }
 }
 
 // When a refresh token ends, in milliseconds since 1970; undefined when Cookidoo calls it inactive.
 export async function introspectRefreshToken(oidc: OidcEndpoints, refreshToken: string): Promise<number | undefined> {
   if (!oidc.introspection) throw new CookidooError("introspect", 0, "Cookidoo offers no introspection endpoint");
-  const answer = await postForm(oidc.introspection, { token: refreshToken, token_type_hint: "refresh_token" }, "introspect", "The token introspection");
+  const answer = await postForm(oidc.introspection, { token: refreshToken, token_type_hint: "refresh_token" }, "introspect", "The token introspection", SIDE_CALL_TIMEOUT_MS);
   if (!answer.ok) throw new CookidooError("introspect", answer.status, "Token introspection failed");
   const { active, exp } = answer.json();
   if (active === false) return undefined;

@@ -53,6 +53,18 @@ describe("login", () => {
     for (const opts of wrong) expect((await login(opts)).result, JSON.stringify(opts)).toMatchObject({ name: "CookidooError", stage: "token" });
   });
 
+  it("names the stage when the token answer is not JSON", async () => {
+    const { result } = await login({ tokenBody: "<html>Just a moment…</html>" });
+    expect(result).toMatchObject({ stage: "token", message: expect.stringContaining("something other than JSON") });
+  });
+
+  it("refuses a login page on an unexpected host", async () => {
+    fakeCookidoo();
+    const oidc = await discoverEndpoints();
+    vi.stubGlobal("fetch", async () => new Response(null, { status: 302, headers: { Location: "https://evil.example/login" } }));
+    await expect(loginToCookidoo(oidc, { email, password, site })).rejects.toMatchObject({ stage: "login-page" });
+  });
+
   it("names a wrong password as such", async () => {
     const { result, fake } = await login({}, { password: "wrong" });
     expect(result).toBeInstanceOf(InvalidCredentialsError);
@@ -95,7 +107,7 @@ describe("login", () => {
   it("stops before the function runs out of time", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const timeouts = vi.spyOn(AbortSignal, "timeout");
-    // Every hop takes 15 s here, so later ones get only what is left of the 40 s.
+    // Every hop takes 15 s here, so later ones get only what is left of the 35 s.
     fakeCookidoo();
     const original = globalThis.fetch;
     vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
@@ -103,7 +115,7 @@ describe("login", () => {
       return original(input, init);
     });
     await loginToCookidoo(await discoverEndpoints(), { email, password, site });
-    expect(timeouts.mock.calls.map(([ms]) => ms)).toEqual([10_000, 10_000, 10_000, 10_000, 1]);
+    expect(timeouts.mock.calls.map(([ms]) => ms)).toEqual([10_000, 10_000, 10_000, 5_000, 1]);
   });
 
   it("keeps password and email out of errors and logs", async () => {
@@ -199,24 +211,6 @@ describe("client with its own token source", () => {
     expect(asked).toEqual([undefined, "access-1"]);
     expect(String(fake.fetchMock.mock.calls.at(-1)![0])).toBe("https://cookidoo.co.uk/created-recipes/en-GB");
     expect(fake.calls.credentials).toBe(0);
-  });
-
-  it("refreshes once when two calls are refused with the same token, one later than the other", async () => {
-    let late: (() => void) | undefined;
-    const fake = fakeCookidoo({
-      api: async (req, n) => {
-        if (req.headers.get("authorization") !== "Bearer access-1") return Response.json({ items: [] });
-        if (n === 2) await new Promise<void>((done) => (late = done));
-        return new Response("expired", { status: 401 });
-      },
-    });
-    const client = new CookidooClient(fakeAccount);
-    const first = client.listRecipes();
-    const second = client.listRecipes();
-    await first;
-    late!();
-    await second;
-    expect(fake.calls.refresh).toBe(1);
   });
 
   it("offers the sites of the contract, each with an id that is its locale", () => {

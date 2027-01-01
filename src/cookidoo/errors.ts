@@ -36,6 +36,12 @@ export class RefreshRefusedError extends CookidooError {
   }
 }
 
+// Stage, status and message only: messages never hold credentials or tokens, a body might.
+export function logCookidooFailure(during: string, e: unknown): void {
+  const details = e instanceof CookidooError ? { stage: e.stage, status: e.status, message: e.message } : { error: e instanceof Error ? e.name : "unknown" };
+  console.error(JSON.stringify({ cookidoo: during, ...details }));
+}
+
 // Every outside call gets a timeout, so a stalled answer cannot hold the shared
 // login/refresh lock (and the tools of a warm instance) for Node's default 5 minutes.
 export async function timed<T>(call: (signal: AbortSignal) => Promise<T>, ms: number, stage: Stage, what: string): Promise<T> {

@@ -25,8 +25,11 @@ export const RECIPE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 // Every outside call gets a timeout, so a stalled answer cannot hold the shared
 // login/refresh lock (and the tools of a warm instance) for Node's default 5 minutes.
 export const LOGIN_TIMEOUT_MS = 10_000;
-// All steps of one login. A Vercel function ends after 60 s, and the database may take 15 s of that.
-export const LOGIN_TOTAL_TIMEOUT_MS = 40_000;
+// All steps of one login together. A Vercel function ends after 60 s (vercel.json); the database
+// may take 15 s of that, and one introspection and one revocation 4 s each.
+export const LOGIN_TOTAL_TIMEOUT_MS = 35_000;
+// Introspection and revocation: helpful, but nobody should wait long for them.
+export const SIDE_CALL_TIMEOUT_MS = 4_000;
 export const API_TIMEOUT_MS = 20_000;
 export const UPLOAD_TIMEOUT_MS = 30_000;
 
