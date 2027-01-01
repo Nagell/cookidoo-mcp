@@ -38,8 +38,8 @@ Out of scope: the HTML, CSS, JavaScript and texts of the login and settings page
 
 ## Impact
 
-- Code: new `src/accounts/` (storage, encryption) and `src/http/account/` (addresses behind the pages); changes in `src/http/oauth/`, `src/http/middleware.ts`, `src/cookidoo/auth.ts`, `src/http/app.ts`, `src/config/env.ts`, `src/mcp/`, `src/services/images.ts`, `api/index.ts` and `vercel.json` (daily job, build step, headers).
+- Code: new `src/accounts/` (storage, encryption), `src/http/login/` and `src/http/account/` (addresses behind the pages); changes in `src/http/oauth/`, `src/http/middleware.ts`, `src/cookidoo/auth.ts`, `src/http/app.ts`, `src/config/env.ts`, `src/mcp/`, `src/services/images.ts`, `api/index.ts` and `vercel.json` (daily job, build step, headers).
 - Depends on `add-login-page`, which has to be merged first. No file is changed by both.
 - Dependency: `@neondatabase/serverless`. Hosting: a Neon project in Frankfurt, next to the Vercel function.
-- Removed: `src/auth/google.ts`, `src/http/oauth/callback.ts` and the Google OAuth app.
+- Removed: `src/auth/google.ts`, `src/http/oauth/callback.ts` and the Google OAuth app, and `scripts/image-probe.ts`, a finished experiment that logged in with the variables.
 - Docs: README (setup, security model, diagram), `.env.example`, the info page and the skill's setup guide.

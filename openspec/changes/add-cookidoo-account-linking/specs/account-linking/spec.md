@@ -16,7 +16,7 @@ The server SHALL let anyone link their Cookidoo account on its own page, without
 - **THEN** the server answers `invalid_credentials` and stores nothing except the attempt
 
 #### Scenario: Too many attempts
-- **WHEN** a user submits the form more than 5 times for one email, or 10 times from one IP address within 15 minutes, or all users together more than 100 times within an hour, on any instance
+- **WHEN** a user submits the form more than 5 times for one email, or 10 times from one IP address (for IPv6, one `/64` network) within 15 minutes, or all users together more than 100 times within an hour, on any instance
 - **THEN** the server refuses further attempts without contacting Cookidoo
 
 ### Requirement: Login endpoint
@@ -28,7 +28,11 @@ The server SHALL let anyone link their Cookidoo account on its own page, without
 
 #### Scenario: No valid request
 - **WHEN** the cookie is missing, forged, expired, already used or belongs to another `r`
-- **THEN** the server answers `request_expired` and sends nothing to Cookidoo
+- **THEN** the server answers `request_expired` and sends nothing to Cookidoo. A copy of a used cookie is only noticed on submitting, because opening the page does not use the database
+
+#### Scenario: Same login submitted twice
+- **WHEN** one login is submitted twice at the same time and Cookidoo accepts both
+- **THEN** only one leads on, and the tokens of the other are revoked
 
 #### Scenario: Request from another site
 - **WHEN** a submission has a foreign or missing `Origin` or is not JSON
@@ -50,7 +54,7 @@ The server SHALL use the Cookidoo password only for the login in the same reques
 - **THEN** neither the database nor the logs contain the password
 
 ### Requirement: Tokens unreadable from storage
-Cookidoo tokens SHALL be encrypted with a random key per connection. The key SHALL NOT be stored or logged by the server and SHALL only leave it encrypted, inside authorization codes, connector tokens, tickets and the account page's session cookie.
+Cookidoo tokens SHALL be encrypted with a random key per connection. The key SHALL NOT be stored or logged by the server and SHALL only leave it encrypted, inside authorization codes, connector tokens, tickets, the account page's session cookie and the cookie of a login that renews the connection.
 
 #### Scenario: Database and server secrets
 - **WHEN** someone has the whole database and all environment variables, but no connector token
@@ -105,6 +109,10 @@ The server SHALL let users disconnect one of their connections or delete everyth
 #### Scenario: Disconnect without a ticket
 - **WHEN** the user confirms without a ticket for the connection
 - **THEN** the server deletes the connection and answers `expires`, because the unreadable token ends at Cookidoo by itself
+
+#### Scenario: Disconnect during a refresh
+- **WHEN** another instance is refreshing the tokens of the connection at that moment
+- **THEN** the server deletes the connection and answers `expires`, and the other instance revokes its new token
 
 #### Scenario: Delete everything
 - **WHEN** the user confirms deleting everything

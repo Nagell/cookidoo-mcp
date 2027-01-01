@@ -12,7 +12,7 @@ An authorization code SHALL only be issued after a successful Cookidoo login on 
 - **THEN** the server issues no code and the user can try again
 
 ### Requirement: Encrypted connector tokens and revocation
-Authorization codes, access tokens and refresh tokens SHALL be encrypted with `AUTH_SECRET`, carry their own expiry, the connection id and its key, and SHALL NOT be kept in the database.
+Authorization codes, access tokens and refresh tokens SHALL be encrypted with `AUTH_SECRET`, carry their own expiry, the user id, the connection id and its key, and SHALL NOT be kept in the database.
 
 #### Scenario: Token exchange with PKCE
 - **WHEN** Claude exchanges a code with the correct `code_verifier` within 60 seconds
@@ -36,6 +36,10 @@ The metadata SHALL contain `authorization_response_iss_parameter_supported: true
 #### Scenario: Successful sign-in
 - **WHEN** the server redirects back with a code
 - **THEN** the address also contains `state` and `iss`
+
+#### Scenario: Refused request
+- **WHEN** a known client asks without PKCE S256, for another response type or for another resource
+- **THEN** the server redirects back with `error`, `state` and `iss`
 
 ## MODIFIED Requirements
 
