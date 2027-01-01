@@ -47,7 +47,7 @@ export async function finishLogin(
       if (!user) return { error: "request_expired" };
       stored = true;
       const { client_id, redirect_uri, code_challenge, state } = request;
-      const code = await seal(config.keys, "code", { client_id, redirect_uri, code_challenge, user: user.id, ...access }, { ttlSeconds: CODE_TTL });
+      const code = await seal(config.keys, "code", { jti: randomUUID(), client_id, redirect_uri, code_challenge, user: user.id, ...access }, { ttlSeconds: CODE_TTL });
       return { redirect: redirectToClient(config, redirect_uri, { code, state }) };
     }
 

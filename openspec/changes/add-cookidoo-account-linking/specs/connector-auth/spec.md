@@ -12,7 +12,7 @@ An authorization code SHALL only be issued after a successful Cookidoo login on 
 - **THEN** the server issues no code and the user can try again
 
 ### Requirement: Encrypted connector tokens and revocation
-Authorization codes, access tokens and refresh tokens SHALL be encrypted with `AUTH_SECRET`, carry their own expiry, the user id, the connection id and its key, and SHALL NOT be kept in the database.
+Authorization codes, access tokens and refresh tokens SHALL be encrypted with `AUTH_SECRET`, carry their own expiry, the user id, the connection id and its key, and SHALL NOT be kept in the database. An authorization code SHALL work once; only its random id is remembered until it expires.
 
 #### Scenario: Token exchange with PKCE
 - **WHEN** Claude exchanges a code with the correct `code_verifier` within 60 seconds
@@ -21,6 +21,14 @@ Authorization codes, access tokens and refresh tokens SHALL be encrypted with `A
 #### Scenario: Wrong verifier or expired code
 - **WHEN** the verifier does not match or the code is older than 60 seconds
 - **THEN** the token endpoint returns `invalid_grant`
+
+#### Scenario: Code used twice
+- **WHEN** a code that was already exchanged is sent again, or several times at once
+- **THEN** only the first exchange gets tokens, and every other gets `invalid_grant`
+
+#### Scenario: Code in the wrong hands
+- **WHEN** someone sends a code without its verifier, or for another client or redirect address
+- **THEN** they get `invalid_grant`, and the code still works for the client it belongs to
 
 #### Scenario: Connection deleted
 - **WHEN** a token is used whose connection no longer exists

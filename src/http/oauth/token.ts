@@ -1,6 +1,7 @@
-// POST /token: authorization code and refresh token exchange (PKCE S256; refresh tokens stay valid until they expire).
+// POST /token: authorization code and refresh token exchange (PKCE S256; a code works once, refresh tokens stay valid until they expire).
 
 import type { Hono } from "hono";
+import type { AccountStore } from "../../accounts/store.js";
 import { readAccess, type ConnectionAccess } from "../../auth/access.js";
 import { unseal, type Claims } from "../../auth/tokens.js";
 import type { AppDeps, AppEnv } from "../deps.js";
@@ -11,9 +12,9 @@ export function mountToken(app: Hono<AppEnv>, { config, accounts }: AppDeps): vo
   // The access of a code or refresh token while its connection exists. A database that does not
   // answer throws here and becomes a 503 (app.ts), never invalid_grant: the client would drop a
   // working connection.
-  const activeAccess = async (claims: Claims): Promise<ConnectionAccess | undefined> => {
+  const activeAccess = async (store: AccountStore, claims: Claims): Promise<ConnectionAccess | undefined> => {
     const access = readAccess(claims);
-    return access && (await accounts().getConnection(access.user, access.connection)) ? access : undefined;
+    return access && (await store.getConnection(access.user, access.connection)) ? access : undefined;
   };
   app.post("/token", async (c) => {
     const body = await c.req.parseBody();
@@ -54,9 +55,13 @@ export function mountToken(app: Hono<AppEnv>, { config, accounts }: AppDeps): vo
         !safeEqual(pkceS256(verifier), claims.code_challenge)
       )
         return oauthError(c, "invalid_grant", "PKCE verification failed");
-      const access = await activeAccess(claims);
+      const store = accounts();
+      const access = await activeAccess(store, claims);
       if (!access)
         return oauthError(c, "invalid_grant", "The connection was removed");
+      // Last, so that only the client that started the sign-in can use the code up.
+      if (!claims.jti || !claims.exp || !(await store.useTicket(`code:${claims.jti}`, new Date(claims.exp * 1000))))
+        return oauthError(c, "invalid_grant", "Code was already used");
       return c.json(await issueTokens(config, access, clientId));
     }
 
@@ -87,7 +92,7 @@ export function mountToken(app: Hono<AppEnv>, { config, accounts }: AppDeps): vo
       const sessionEnd = claims.session_end;
       if (typeof sessionEnd !== "number" || sessionEnd <= nowSeconds())
         return oauthError(c, "invalid_grant", "Session expired, sign in again");
-      const access = await activeAccess(claims);
+      const access = await activeAccess(accounts(), claims);
       if (!access)
         return oauthError(c, "invalid_grant", "The connection was removed");
       return c.json(

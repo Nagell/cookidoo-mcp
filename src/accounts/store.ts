@@ -119,7 +119,8 @@ export interface AccountStore {
   // Counts a login before Cookidoo is contacted. A refused one is not counted, so that
   // trying again and again does not lock a user out for longer.
   recordAttempt(attempt: AttemptHashes): Promise<AttemptResult>;
-  // True for the first use only. The caller checks the ticket itself, including its expiry.
+  // True for the first use only. For links from the chat and authorization codes; the caller
+  // checks the ticket itself, including its expiry.
   useTicket(ticketId: string, expiresAt: Date): Promise<boolean>;
   // Only looks, for a login that may be tried again until it succeeds.
   isTicketUsed(ticketId: string): Promise<boolean>;

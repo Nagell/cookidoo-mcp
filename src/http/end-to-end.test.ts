@@ -2,6 +2,7 @@
 // one (TEST_DATABASE_URL) and a simulated Cookidoo.
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { SqlExecutor } from "../accounts/database.js";
 import { neonExecutor } from "../accounts/neon.js";
 import { postgresStore } from "../accounts/postgres-store.js";
 import { unseal } from "../auth/tokens.js";
@@ -44,7 +45,16 @@ describe.skipIf(!testDatabaseUrl)("from the first sign-in to the end", () => {
         return Response.json({ items: [{ recipeId: "r1", recipeContent: { name: "Suppe" } }] });
       },
     });
-    const executor = neonExecutor(database.url);
+    const neon = neonExecutor(database.url);
+    // Every second answer of the database gets lost, which must change nothing for the user.
+    let answers = 0;
+    const executor: SqlExecutor = {
+      async execute(statements, signal) {
+        const result = await neon.execute(statements, signal);
+        if (answers++ % 2 === 0) throw new TypeError("fetch failed");
+        return result;
+      },
+    };
     const { app, config } = testApp({ accounts: () => postgresStore(executor) });
 
     // Register, authorize, a wrong and a right password, back to the client.
@@ -61,6 +71,7 @@ describe.skipIf(!testDatabaseUrl)("from the first sign-in to the end", () => {
     // Tokens, and tools with them.
     const exchanged = await token(app, { grant_type: "authorization_code", code, code_verifier: verifier, client_id: id, redirect_uri: CALLBACK });
     const t = (await exchanged.json()) as ClientTokens;
+    expect((await token(app, { grant_type: "authorization_code", code, code_verifier: verifier, client_id: id, redirect_uri: CALLBACK })).status).toBe(400);
     expect((await callTool(app, t.access_token, "list_recipes")).body).toMatchObject({ count: 1, recipes: [{ name: "Suppe" }] });
     expired = true;
     expect((await callTool(app, t.access_token, "list_recipes")).isError).toBe(false);
@@ -119,5 +130,5 @@ describe.skipIf(!testDatabaseUrl)("from the first sign-in to the end", () => {
     expect(everStored).not.toContain(fakeAccount.email);
     // No token of any of these logins is left alive, except the one that the renewal replaced.
     expect([...fake.active]).toEqual(["refresh-1"]);
-  });
+  }, 30_000);
 });

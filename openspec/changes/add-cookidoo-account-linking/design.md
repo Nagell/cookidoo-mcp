@@ -94,7 +94,7 @@ What Google also did, and what replaces it:
 - `users`: `id` (Cookidoo account id, primary key), `email`, `site`, `created_at`, `updated_at`
 - `connections`: `id`, `user_id` (foreign key, `ON DELETE CASCADE`), `client_name`, `tokens` (encrypted), `refresh_expires_at`, `lease_owner`, `lease_until`, `created_at`, `last_used_at`
 - `login_attempts`: `id` (so a repeated insert counts once), `email_hash`, `ip_hash`, `at`. Both hashes are keyed hashes. Deleting an account does not remove them, or it would reset the limits.
-- `used_tickets`: `id`, `use_id` (so a repeated query recognises its own use), `expires_at`; removed after expiry. Finished logins are remembered here too (D11)
+- `used_tickets`: `id`, `use_id` (so a repeated query recognises its own use), `expires_at`; removed after expiry. Finished logins are remembered here too (D11), and so are authorization codes, by a random id: a code works once. It is marked only after the client, redirect address and PKCE checks, so a stranger who saw a code cannot use it up
 
 A site is a pair of country and locale, because Cookidoo's addresses need both to fit (`cookidoo.de` with `de-DE`, `cookidoo.co.uk` with `en-GB`). Storing them separately would allow pairs that Cookidoo refuses. The site also selects the label language. The list starts with Germany, Austria, Switzerland (German) and the United Kingdom; others are added once login, create and read were tested there. One token works on all four, so the site is a setting of the user and can change without a new login.
 
