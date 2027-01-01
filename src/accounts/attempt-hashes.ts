@@ -11,5 +11,7 @@ export interface AttemptHashes {
 export function hashAttempt(keys: Keys, email: string, ip: string): AttemptHashes {
   const key = new Uint8Array(hkdfSync("sha256", keys.enc, new Uint8Array(0), "cookidoo-mcp/attempts", 32));
   const hash = (kind: string, value: string) => createHmac("sha256", key).update(`${kind}:${value}`).digest("base64url");
-  return { emailHash: hash("email", email.trim().toLowerCase()), ipHash: hash("ip", ip.trim().toLowerCase()) };
+  // NFKC first: wide letters and the like would otherwise give more attempts for one address,
+  // and it can turn special spaces into ordinary ones.
+  return { emailHash: hash("email", email.normalize("NFKC").trim().toLowerCase()), ipHash: hash("ip", ip.trim().toLowerCase()) };
 }

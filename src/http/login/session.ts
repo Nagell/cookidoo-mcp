@@ -13,9 +13,13 @@ import { clientAddress, fromOwnPage, noStore, pageInfo, readJson } from "../page
 import { finishLogin } from "./finish.js";
 import { endLogin, readLogin, type Login } from "./request.js";
 
+// Only the rough shape, because Cookidoo decides which addresses exist: something, one @ and a
+// domain, without spaces. A name in quotation marks may contain both.
+const EMAIL = /^(?:[^\s@"]+|".+")@[^\s@]+$/u;
+
 // Control characters cannot be part of an email, and Postgres refuses some of them.
 const formSchema = z.object({
-  email: z.string().trim().min(1).max(254).regex(/^\P{C}+$/u),
+  email: z.string().trim().min(1).max(254).regex(/^\P{C}+$/u).regex(EMAIL),
   // As typed, never trimmed.
   password: z.string().min(1).max(1_000),
   site: z.string(),

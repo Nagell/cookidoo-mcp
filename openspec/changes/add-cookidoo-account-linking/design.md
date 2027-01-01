@@ -140,7 +140,9 @@ Without a ticket (the user typed `/account`), the page goes to `/account/login`,
 
 ### D8. Login limits
 
-The form is public and could be used to try stolen Cookidoo passwords. Attempts are counted in the database before Cookidoo is contacted: 5 per email and 10 per IP address in 15 minutes, and 100 per hour for the whole server. Successful logins count too. The server-wide limit protects the server from being blocked by Cookidoo, at the price that an attacker can use it up and stop new logins for a while. Existing connections keep working.
+The form is public and could be used to try stolen Cookidoo passwords. Attempts are counted in the database before Cookidoo is contacted: 5 per email and 10 per IP address in 15 minutes, and 100 per hour for the whole server. Successful logins count too. The server-wide limit protects the server from being blocked by Cookidoo, at the price that an attacker can use it up and stop new logins for a while. In the same way, anyone can block new logins for one email address for 15 minutes with 5 attempts. Existing connections keep working in both cases.
+
+Different ways to write one address (upper case, wide letters, spaces around it) count as one. Input without the shape of an email is refused before it is counted.
 
 The IP address is the last entry of `x-forwarded-for`, which Vercel overwrites, so a client cannot choose it. IPv6 addresses are counted per `/64`, because one customer usually has that many.
 

@@ -203,6 +203,29 @@ describe("POST /login/session", () => {
     expect(fake.fetchMock).not.toHaveBeenCalled();
   });
 
+  it("answers invalid_input for what cannot be an email, and counts no attempt", async () => {
+    const { browser, db, fake } = setup();
+    const session = await start(browser);
+    const attempts = vi.spyOn(db.store, "recordAttempt");
+    for (const email of ["me", "me@", "@example.com", "me example.com", "m e@example.com", "me@exam ple.com", "me@example.com@example.org", "me@example.com, other@example.com", "me\u3000@example.com"]) {
+      expect(await answer(await browser.login(session, { email })), email).toEqual({ status: 400, body: { error: "invalid_input" } });
+    }
+    expect(attempts).not.toHaveBeenCalled();
+    expect(fake.fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("takes every valid kind of address to Cookidoo, as typed", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const valid = ["Me+Recipes@example.com", "o'brien@example.co.uk", "!#$%&'*/=?^_`{|}~-@example.com", "m\u00fcller@k\u00f6che.example", "\u7528\u6237@\u4f8b\u5b50.example", "me@xn--kche-5qa.example", "me@mail.sub.example.museum", "me@[192.0.2.1]", '"a b"@example.com', '"a@b"@example.com', "a@b.example", "me@example"];
+    for (const [i, email] of valid.entries()) {
+      const { app, fake } = setup();
+      const browser = new Browser(app, BASE, `198.51.100.${i}`);
+      expect((await browser.login(await start(browser), { email })).status, email).toBe(401);
+      const sent = fake.fetchMock.mock.calls.find(([url]) => String(url).endsWith("/login-srv/login"))![1]!.body as string;
+      expect(new URLSearchParams(sent).get("username")).toBe(email);
+    }
+  });
+
   it("stores a new user and the connection, with the country, the client's name and the exact end", async () => {
     const end = Math.floor(Date.now() / 1000) + 29 * 86_400;
     const { app, browser, config, db } = setup({ introspect: () => Response.json({ active: true, exp: end }) });
