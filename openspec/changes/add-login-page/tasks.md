@@ -3,7 +3,7 @@
 ## 1. Start
 
 - [ ] 1.1 Make a branch from `main` (without write access: in a fork), run `pnpm install` once, and read `design.md`, `texts.md`, the pictures in `preview/`, `docs/login-contract.md` and `docs/account-contract.md`
-- [ ] 1.2 Practice server `scripts/pages-mock.mjs` with all addresses and emails from D7
+- [ ] 1.2 Practice server `scripts/pages-mock.mjs` with all addresses and emails from D7, and its `--demo` copy from D7a
 
 ## 2. Look
 
@@ -33,5 +33,5 @@
 ## 6. Hand over
 
 - [ ] 6.1 Tick the finished steps in this file. Leave 6.3 open and do not archive the change
-- [ ] 6.2 Pull request to `main` as described in [openspec/README.md](../../README.md), with pictures of both pages in light, dark and phone size
+- [ ] 6.2 Pull request to `main` as described in [openspec/README.md](../../README.md), with pictures of both pages in light, dark and phone size, and a link to the demo if there is one (plan B in D7a)
 - [ ] 6.3 After the merge (Dawid): `/login/` on the live server shows the "no longer valid" message

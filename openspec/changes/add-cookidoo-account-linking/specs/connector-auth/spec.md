@@ -30,6 +30,30 @@ Authorization codes, access tokens and refresh tokens SHALL be encrypted with `A
 - **WHEN** `AUTH_SECRET` is rotated and redeployed
 - **THEN** all existing client_ids, codes and tokens become invalid, Claude must reconnect and every user logs in to Cookidoo again
 
+### Requirement: Issuer in the sign-in answer
+The metadata SHALL contain `authorization_response_iss_parameter_supported: true`, and every redirect back to a client, with a code or an error, SHALL contain `iss` with exactly the `issuer` from the metadata.
+
+#### Scenario: Successful sign-in
+- **WHEN** the server redirects back with a code
+- **THEN** the address also contains `state` and `iss`
+
+## MODIFIED Requirements
+
+### Requirement: Stateless dynamic client registration
+The server SHALL register clients without storage by returning a signed client_id, and SHALL only accept known redirect URIs.
+
+#### Scenario: Claude registers
+- **WHEN** Claude posts to `/register` with redirect URI `https://claude.ai/api/mcp/auth_callback` (or `https://claude.com/api/mcp/auth_callback`)
+- **THEN** it receives a client_id that encodes and signs the redirect URIs
+
+#### Scenario: ChatGPT registers
+- **WHEN** ChatGPT posts to `/register` with redirect URI `https://chatgpt.com/connector_platform_oauth_redirect`
+- **THEN** it receives a client_id in the same way
+
+#### Scenario: Foreign redirect URI
+- **WHEN** a registration uses any other non-loopback redirect URI, such as another path or a subdomain of `chatgpt.com`
+- **THEN** it is rejected with `invalid_redirect_uri`
+
 ## REMOVED Requirements
 
 ### Requirement: Google sign-in with allowlist

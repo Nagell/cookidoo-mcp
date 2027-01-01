@@ -20,10 +20,9 @@ A change has these files. Read them in this order:
 | Change | What | State |
 | --- | --- | --- |
 | [add-login-page](changes/add-login-page/proposal.md) | login and settings page, only the browser side | ready to build |
-| [add-cookidoo-account-linking](changes/add-cookidoo-account-linking/proposal.md) | the server and database behind it | ready to build, released after the pages |
-| [add-chatgpt-support](changes/add-chatgpt-support/proposal.md) | connecting from ChatGPT | for later, after the other two |
+| [add-cookidoo-account-linking](changes/add-cookidoo-account-linking/proposal.md) | the server and database behind it, and connecting from ChatGPT | ready to build, released after the pages |
 
-The first two can be built at the same time. They only share [docs/login-contract.md](../docs/login-contract.md) and [docs/account-contract.md](../docs/account-contract.md).
+The two can be built at the same time. They only share [docs/login-contract.md](../docs/login-contract.md) and [docs/account-contract.md](../docs/account-contract.md).
 
 ## Building a change
 

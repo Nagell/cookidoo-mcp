@@ -12,7 +12,7 @@ The server behind it is a separate change, `add-cookidoo-account-linking`. This 
 - A shared look in `public/ui/`: a side panel with the content in the middle, icons and small animations. It is based on [Basecoat](https://basecoatui.com), a small CSS framework, and related to [dawidnitka.com](https://dawidnitka.com).
 - Logging out of the settings page.
 - The pages only talk to the addresses in [docs/login-contract.md](../../../docs/login-contract.md) and [docs/account-contract.md](../../../docs/account-contract.md).
-- A small practice server, so that the pages can be built and tried without the real server, Cookidoo or a database.
+- A small practice server, so that the pages can be built and tried without the real server, Cookidoo or a database, and a demo copy that can be shared as a link.
 
 Out of scope: everything behind these addresses, the info page at `/` (the server change gives it the new look), `vercel.json` and the deployment.
 
@@ -41,6 +41,6 @@ None.
 
 ## Impact
 
-- New files only: `public/ui/`, `public/login/`, `public/account/`, `scripts/pages-mock.mjs` and `test/pages.test.ts`.
+- New files only: `public/ui/`, `public/login/`, `public/account/`, `scripts/pages-mock.mjs`, `scripts/pages-answers.mjs` and `test/pages.test.ts`.
 - No existing file is changed, no new npm dependency and no build step. The CSS framework, the font and the icons are files in `public/ui/`.
 - Can be merged before the server change. Until the server is there, the login page only shows "Please start again from your AI app" and the settings page that something did not work.

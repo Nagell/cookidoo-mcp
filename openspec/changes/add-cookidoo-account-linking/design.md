@@ -170,13 +170,24 @@ The old version keeps running until the new one is live, so a migration may only
 
 CI applies all files to an empty Postgres on every pull request, so a broken file is found before the merge.
 
+### D13. ChatGPT
+
+ChatGPT registers with its own callback address, and `/register` answers 400 `invalid_redirect_uri` (checked on 2027-01-01 against our code with both addresses it uses).
+
+- The server accepts `https://chatgpt.com/connector_platform_oauth_redirect` and nothing else on `chatgpt.com`.
+- ChatGPT only uses this fixed address if the server names itself in the sign-in answer (`iss`, RFC 9207) and announces that in the metadata. Otherwise it uses a different address per connector. So the server adds both, for every client.
+- The login page needs no change: it shows `chatgpt.com` as the target by itself.
+- The skill is made for Claude, so ChatGPT gets a neutral version of the recipe instructions.
+
+Open until a real test: which ChatGPT plans may use tools that write. OpenAI's developer guide lists Plus and Pro, its help page names only Business, Enterprise and Edu. Developers also report sign-ins that stop after the code was issued; the server log shows whether ChatGPT ever calls `/token`. If ChatGPT still fails for a reason outside this server, the release goes ahead for Claude, and README and info page do not mention ChatGPT.
+
 ## Risks / Trade-offs
 
 - **People type a Cookidoo password into a page that is not Vorwerk's.** Browsers may flag it as phishing, more so as it is now the first page of the sign-in.
 - **Cloudflare or Vorwerk may block many logins from one server.** The server-wide limit helps; a block would hit every user.
 - **Vorwerk's terms** may not allow this, and a public instance is easier to notice than a private one.
 - **A new login is needed** after 30 days without use, and at the latest after 90 days (D2).
-- **A sign-in link sent by someone else** could connect the victim's Cookidoo account to the sender's AI client, if that client does not check who started the sign-in. Only Claude's and local addresses are allowed as targets, and the login page shows the target, but this rests partly on Claude.
+- **A sign-in link sent by someone else** could connect the victim's Cookidoo account to the sender's AI client, if that client does not check who started the sign-in. Only Claude's, ChatGPT's and local addresses are allowed as targets, and the login page shows the target, but this rests partly on these clients.
 - **Neon's free plan can run out.** 100 compute hours are 400 hours at the smallest size, and a month has about 720. Every request keeps the database awake for 5 more minutes, so steady use, or a stranger sending one login every few minutes, can stop the server for everyone until the next month. Normal use is far below that, so the owner accepts this. The compute size is fixed at the minimum.
 - **Shared image search.** All users share Openverse's anonymous limit (reported as 200 searches a day). When it is used up, `find_image` fails and recipes still work.
 - **No way to block one person** except by changing the code. Accepted by the owner for now.
