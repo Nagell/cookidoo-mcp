@@ -13,19 +13,34 @@ The server SHALL let anyone link their Cookidoo account on its own page, without
 
 #### Scenario: Wrong credentials
 - **WHEN** Cookidoo rejects the login
-- **THEN** the page shows an error, keeps the email but not the password, and stores nothing except the attempt
-
-#### Scenario: No valid request
-- **WHEN** a login form is submitted, or the link page opened, without a valid sealed request and the matching cookie
-- **THEN** the server refuses it and sends nothing to Cookidoo
+- **THEN** the server answers `invalid_credentials` and stores nothing except the attempt
 
 #### Scenario: Too many attempts
 - **WHEN** a user submits the form more than 5 times for one email, or 10 times from one IP address within 15 minutes, or all users together more than 100 times within an hour, on any instance
 - **THEN** the server refuses further attempts without contacting Cookidoo
 
-#### Scenario: Target of the sign-in
-- **WHEN** the link page is shown
-- **THEN** it names the place the sign-in returns to, taken from the redirect address
+### Requirement: Login endpoint
+`/login/session` SHALL answer the login page exactly as written in `docs/login-contract.md`.
+
+#### Scenario: Page asks what to show
+- **WHEN** the page opens with a valid login cookie
+- **THEN** the server answers with purpose, target, countries and operator, without using the database
+
+#### Scenario: No valid request
+- **WHEN** the cookie is missing, forged, expired, already used or belongs to another `r`
+- **THEN** the server answers `request_expired` and sends nothing to Cookidoo
+
+#### Scenario: Request from another site
+- **WHEN** a submission has a foreign or missing `Origin` or is not JSON
+- **THEN** the server refuses it and sends nothing to Cookidoo
+
+#### Scenario: Two logins at once
+- **WHEN** a user has two logins open in two tabs
+- **THEN** each one returns to its own target
+
+#### Scenario: Another account on renewal
+- **WHEN** a user renews a connection with a different Cookidoo account
+- **THEN** the server answers `different_account`, revokes the new tokens and leaves the connection as it was
 
 ### Requirement: No stored password
 The server SHALL use the Cookidoo password only for the login in the same request and SHALL NOT store or log it.
@@ -45,13 +60,6 @@ Cookidoo tokens SHALL be encrypted with a random key per connection. The key SHA
 - **WHEN** encrypted tokens are read from the row of a different connection
 - **THEN** the server refuses them
 
-### Requirement: Clear notice
-The link page SHALL say, visible without opening anything, that it is unofficial, that the password is used once and not stored, that an encrypted key with access to the Cookidoo account is stored, and that the AI can create, change and delete the user's own recipes. An accordion SHALL explain what is stored, where, for how long, how it is encrypted, what the operator can and cannot see, how to delete it, who the operator is, and the disclaimer, in German and English.
-
-#### Scenario: Page opened
-- **WHEN** the link page is shown
-- **THEN** the short notice is visible and the accordion is closed
-
 ### Requirement: Account page
 `/account` SHALL require a ticket from the chat or a Cookidoo login, and show the linked Cookidoo email, the Cookidoo site and the user's connections.
 
@@ -69,11 +77,11 @@ The link page SHALL say, visible without opening anything, that it is unofficial
 
 #### Scenario: Opened directly by an unknown account
 - **WHEN** the account that logged in has no record
-- **THEN** the page says that nothing is stored and creates nothing
+- **THEN** the server answers `nothing_stored`, revokes the tokens of that login and creates nothing
 
 #### Scenario: Used or expired ticket
 - **WHEN** the ticket was used before or is older than 15 minutes
-- **THEN** it is refused and the page asks for the Cookidoo login
+- **THEN** it is refused and the browser is sent to the login page
 
 ### Requirement: Disconnect and delete
 The account page SHALL let users disconnect one connection or delete everything, and SHALL ask for confirmation first.
@@ -125,7 +133,7 @@ The server SHALL wait for a paused database and retry for up to 15 seconds per r
 
 #### Scenario: Database unavailable
 - **WHEN** the database does not answer in time or its plan limit is reached
-- **THEN** the page or tool says that the service is temporarily unavailable, `/mcp` and `/token` answer 503, and no Cookidoo token is refreshed
+- **THEN** the login endpoint answers `unavailable`, the account page and tools say that the service is temporarily unavailable, `/mcp` and `/token` answer 503, and no Cookidoo token is refreshed
 
 #### Scenario: Client after an outage
 - **WHEN** the database is available again

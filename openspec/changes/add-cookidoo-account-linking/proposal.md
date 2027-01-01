@@ -6,12 +6,12 @@ Everyone on the allowlist writes recipes into one Cookidoo account, the one in t
 
 ## What Changes
 
-- The user enters their Cookidoo email and password on our page, which replaces Google sign-in. The server logs in once, drops the password and stores only the Cookidoo tokens, encrypted. Then the browser returns to Claude as it does today.
+- The user enters their Cookidoo email and password on a page of this server, which replaces Google sign-in. The server logs in once, drops the password and stores only the Cookidoo tokens, encrypted. Then the browser returns to Claude as it does today.
 - The tokens are encrypted with a random key per connection. Only the AI client holds that key, sealed inside the connector token. The database and the server's own secrets together cannot decrypt the tokens.
 - A database (Neon Postgres) recognises a returning user by their Cookidoo account and loads their settings.
 - An `/account` page lets users change their Cookidoo site (country and language), see their connections, disconnect one, or delete everything after a confirmation.
 - A new tool, `account_settings`, gives the user a link to that page from the chat.
-- The page says in plain words what is stored, and an accordion holds the details and the disclaimer.
+- The login page itself is a separate change, `add-login-page`, so that two people can work at the same time. This change provides its one address, `/login/session`, as agreed in [docs/login-contract.md](../../../docs/login-contract.md).
 - Every tool call uses the Cookidoo account and site of the user who makes it. Germany, Austria, Switzerland (German) and the United Kingdom are offered first, because one login was tested on all four.
 - A daily job removes expired data.
 - Database changes are applied automatically during the production deployment.
@@ -20,13 +20,13 @@ Everyone on the allowlist writes recipes into one Cookidoo account, the one in t
 - **BREAKING**: `COOKIDOO_EMAIL` and `COOKIDOO_PASSWORD` are removed. Every user, the owner included, links an account. `COOKIDOO_COUNTRY` and `COOKIDOO_LOCALE` are removed too; the browser language preselects the site.
 - **BREAKING**: `DATABASE_URL`, `CRON_SECRET`, `OPERATOR_NAME` and `OPERATOR_CONTACT` are required.
 
-Out of scope: ChatGPT support (its own change, because it needs other redirect addresses and a real test).
+Out of scope: the HTML, CSS, JavaScript and texts of the login page (`add-login-page`), and ChatGPT support (its own change, because it needs other redirect addresses and a real test).
 
 ## Capabilities
 
 ### New Capabilities
 
-- `account-linking`: the link page, encryption, settings, the account page, deletion and the notice.
+- `account-linking`: the login endpoint, encryption, settings, the account page and deletion.
 
 ### Modified Capabilities
 
@@ -36,7 +36,8 @@ Out of scope: ChatGPT support (its own change, because it needs other redirect a
 
 ## Impact
 
-- Code: new `src/accounts/` (storage, encryption) and `src/http/account/` (pages); changes in `src/http/oauth/`, `src/http/middleware.ts`, `src/cookidoo/auth.ts`, `src/http/app.ts`, `src/config/env.ts`, `src/mcp/`, `src/services/images.ts`, `api/index.ts` and `vercel.json` (daily job).
+- Code: new `src/accounts/` (storage, encryption) and `src/http/account/` (pages); changes in `src/http/oauth/`, `src/http/middleware.ts`, `src/cookidoo/auth.ts`, `src/http/app.ts`, `src/config/env.ts`, `src/mcp/`, `src/services/images.ts`, `api/index.ts` and `vercel.json` (daily job, build step, headers).
+- Depends on `add-login-page`, which has to be merged first. No file is changed by both.
 - Dependency: `@neondatabase/serverless`. Hosting: a Neon project in Frankfurt, next to the Vercel function.
 - Removed: `src/auth/google.ts`, `src/http/oauth/callback.ts` and the Google OAuth app.
 - Docs: README (setup, security model, diagram), `.env.example`, the info page and the skill's setup guide.

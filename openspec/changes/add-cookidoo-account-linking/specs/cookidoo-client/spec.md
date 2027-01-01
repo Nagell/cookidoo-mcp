@@ -33,7 +33,7 @@ The server SHALL authenticate to Cookidoo using the same flow as the Cookidoo mo
 
 #### Scenario: Login blocked
 - **WHEN** the login fails while linking (wrong credentials, captcha, bot detection, non-2xx)
-- **THEN** the page names the stage that failed, without retry loops and without logging credentials
+- **THEN** the login endpoint answers `invalid_credentials` or `cookidoo_unavailable`, and the log names the stage that failed, without retry loops and without credentials
 
 ## REMOVED Requirements
 
