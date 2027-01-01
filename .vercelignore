@@ -1,5 +1,6 @@
-# Files Vercel does not upload. The deployment only needs api/, src/, public/
-# and the package, lock, tsconfig and vercel.json files.
+# Files Vercel does not upload. The deployment only needs api/, src/, public/,
+# scripts/migrate.ts and migrations/ (database changes during the build) and the
+# package, lock, tsconfig and vercel.json files.
 
 node_modules/
 

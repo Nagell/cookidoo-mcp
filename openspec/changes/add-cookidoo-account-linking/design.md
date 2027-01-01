@@ -89,12 +89,12 @@ What Google also did, and what replaces it:
 
 - `users`: `id` (Cookidoo account id, primary key), `email`, `site`, `created_at`, `updated_at`
 - `connections`: `id`, `user_id` (foreign key, `ON DELETE CASCADE`), `client_name`, `tokens` (encrypted), `refresh_expires_at`, `lease_owner`, `lease_until`, `created_at`, `last_used_at`
-- `login_attempts`: `email_hash`, `ip_hash`, `at`. Both are keyed hashes. Deleting an account does not remove them, or it would reset the limits.
-- `used_tickets`: `id`, `expires_at`; removed after expiry
+- `login_attempts`: `id` (so a repeated insert counts once), `email_hash`, `ip_hash`, `at`. Both hashes are keyed hashes. Deleting an account does not remove them, or it would reset the limits.
+- `used_tickets`: `id`, `use_id` (so a repeated query recognises its own use), `expires_at`; removed after expiry
 
 A site is a pair of country and locale, because Cookidoo's addresses need both to fit (`cookidoo.de` with `de-DE`, `cookidoo.co.uk` with `en-GB`). Storing them separately would allow pairs that Cookidoo refuses. The site also selects the label language. The list starts with Germany, Austria, Switzerland (German) and the United Kingdom; others are added once login, create and read were tested there. One token works on all four, so the site is a setting of the user and can change without a new login.
 
-A daily job (Vercel cron, protected by `CRON_SECRET`) deletes attempts older than an hour, expired tickets, connections whose Cookidoo login ended more than 30 days ago, and users without a connection. Cleaning up only when somebody logs in would keep data forever on a quiet server.
+A daily job (Vercel cron, protected by `CRON_SECRET`) deletes attempts older than an hour, expired tickets, connections whose Cookidoo login ended more than 30 days ago, and users without a connection whose record has not changed for an hour, so that it cannot hit somebody who is logging in. Cleaning up only when somebody logs in would keep data forever on a quiet server.
 
 ### D5. Waiting for a sleeping database
 
