@@ -14,6 +14,7 @@ Everyone on the allowlist writes recipes into one Cookidoo account, the one in t
 - The page says in plain words what is stored, and an accordion holds the details and the disclaimer.
 - Every tool call uses the Cookidoo account and site of the user who makes it. Germany and the United Kingdom are offered first, because only these were ever tested.
 - A daily job removes expired data.
+- Database changes are applied automatically during the production deployment.
 - Image downloads close a known gap (scan finding s4-5) that mattered less while only friends could use the server.
 - **BREAKING**: Google sign-in and the allowlist are removed, with `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `ALLOWED_EMAILS`. Everyone with a Cookidoo account can use the server.
 - **BREAKING**: `COOKIDOO_EMAIL` and `COOKIDOO_PASSWORD` are removed. Every user, the owner included, links an account. `COOKIDOO_COUNTRY` and `COOKIDOO_LOCALE` are removed too; the browser language preselects the site.

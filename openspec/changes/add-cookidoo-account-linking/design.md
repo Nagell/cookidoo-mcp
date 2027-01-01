@@ -158,6 +158,14 @@ Every hop uses HTTPS or TLS: browser and AI client to Vercel, Vercel to Cookidoo
 - `Cache-Control: no-store`, a CSP without third-party content, `frame-ancestors 'none'`, `Referrer-Policy: no-referrer`.
 - German and English, in the style of the info page.
 
+### D12. Database changes run in the deployment
+
+Table changes are numbered SQL files in the repository. The production build on Vercel applies the missing ones before the new version goes live, each in a transaction, and records them in a `schema_migrations` table. If one fails, the build fails and the old version stays online. Preview builds skip this step, because they have no database.
+
+The old version keeps running until the new one is live, so a migration may only add things the old version can ignore. Removing a column or table takes a second, later deployment.
+
+CI applies all files to an empty Postgres on every pull request, so a broken file is found before the merge.
+
 ## Risks / Trade-offs
 
 - **People type a Cookidoo password into a page that is not Vorwerk's.** Browsers may flag it as phishing, more so as it is now the first page of the sign-in.
@@ -165,15 +173,15 @@ Every hop uses HTTPS or TLS: browser and AI client to Vercel, Vercel to Cookidoo
 - **Vorwerk's terms** may not allow this, and a public instance is easier to notice than a private one.
 - **The 30 days may not extend** → a login about once a month.
 - **A sign-in link sent by someone else** could connect the victim's Cookidoo account to the sender's AI client, if that client does not check who started the sign-in. Only Claude's and local addresses are allowed as targets, and the form shows the target, but this rests partly on Claude.
-- **Neon's free plan can run out.** 100 compute hours are 400 hours at the smallest size, and a month has about 720. Every request keeps the database awake for 5 more minutes, so steady use, or a stranger sending one login every few minutes, can stop the server for everyone until the next month. The compute size is fixed at the minimum, and usage has to be watched. The way out is the paid plan.
+- **Neon's free plan can run out.** 100 compute hours are 400 hours at the smallest size, and a month has about 720. Every request keeps the database awake for 5 more minutes, so steady use, or a stranger sending one login every few minutes, can stop the server for everyone until the next month. Normal use is far below that, so the owner accepts this. The compute size is fixed at the minimum.
 - **Shared image search.** All users share Openverse's anonymous limit (reported as 200 searches a day). When it is used up, `find_image` fails and recipes still work.
-- **No way to block one person** except by changing the code.
+- **No way to block one person** except by changing the code. Accepted by the owner for now.
 - **Accounts without a password** (social login, if Cookidoo offers it) cannot be linked.
 
 ## Migration
 
 1. Create the database, set the new variables and have the notice checked. **Do this before merging the code:** a merge to `main` deploys to production at once, and the server is open from then on.
-2. Merge. Access and refresh tokens from before have no connection, so Claude asks everyone to sign in again.
+2. Merge. The build creates the tables (D12). Access and refresh tokens from before have no connection, so Claude asks everyone to sign in again.
 3. The owner links first and checks a recipe, then the family.
 4. Remove the old `COOKIDOO_*`, `ALLOWED_EMAILS` and `GOOGLE_*` variables, and delete the Google OAuth app.
 

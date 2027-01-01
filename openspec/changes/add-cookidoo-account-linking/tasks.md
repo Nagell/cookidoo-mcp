@@ -7,11 +7,12 @@
 
 ## 2. Storage
 
-- [ ] 2.1 Create the Neon project in Frankfurt and the tables with a committed SQL file; fix the compute size at 0.25 CU
-- [ ] 2.2 `DATABASE_URL`, `CRON_SECRET`, `OPERATOR_NAME` and `OPERATOR_CONTACT` in the config; remove the `GOOGLE_*`, `COOKIDOO_*` and `ALLOWED_EMAILS` variables from the code
-- [ ] 2.3 Query wrapper with timeouts and retries; tests for a slow first answer, a lost answer after a write, a 402, an outage and the 15-second limit per request
-- [ ] 2.4 Store for users, connections, leases, attempts and used tickets; the daily cleanup job in `vercel.json`; an in-memory fake for tests
-- [ ] 2.5 Encryption with a key per connection; tests that the database plus all secrets decrypt nothing, and that a swapped row is refused
+- [ ] 2.1 Create the Neon project in Frankfurt with the compute size fixed at 0.25 CU
+- [ ] 2.2 Numbered SQL files and a small script that applies missing ones in the Vercel production build; CI runs them against an empty Postgres
+- [ ] 2.3 `DATABASE_URL`, `CRON_SECRET`, `OPERATOR_NAME` and `OPERATOR_CONTACT` in the config; remove the `GOOGLE_*`, `COOKIDOO_*` and `ALLOWED_EMAILS` variables from the code
+- [ ] 2.4 Query wrapper with timeouts and retries; tests for a slow first answer, a lost answer after a write, a 402, an outage and the 15-second limit per request
+- [ ] 2.5 Store for users, connections, leases, attempts and used tickets; the daily cleanup job in `vercel.json`; an in-memory fake for tests
+- [ ] 2.6 Encryption with a key per connection; tests that the database plus all secrets decrypt nothing, and that a swapped row is refused
 
 ## 3. Connector tokens
 
@@ -46,7 +47,7 @@
 
 - [ ] 7.1 Typecheck, tests and `openspec validate --all --strict` pass
 - [ ] 7.2 The owner has the notice and disclaimer checked and all variables are set; then merge (this deploys), link the owner's account, create and delete a test recipe in both sites from Claude
-- [ ] 7.3 Use the connector after the database slept for more than 5 minutes and note the delay; check Neon's usage after the first week
+- [ ] 7.3 Use the connector after the database slept for more than 5 minutes and note the delay
 - [ ] 7.4 A second person links an account and sees only their own recipes
 - [ ] 7.5 Change the site, disconnect and delete; check that the rows are gone
 - [ ] 7.6 After more than a day, record in `design.md` whether the 30 days extend

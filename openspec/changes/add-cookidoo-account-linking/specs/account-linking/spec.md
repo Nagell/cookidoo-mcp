@@ -105,6 +105,17 @@ A daily job SHALL delete login attempts older than an hour, expired tickets, con
 - **WHEN** the job's address is called without the secret
 - **THEN** the server answers 401 and deletes nothing
 
+### Requirement: Database changes before going live
+The production deployment SHALL apply missing database changes before the new version serves requests.
+
+#### Scenario: Failing change
+- **WHEN** a database change fails during the deployment
+- **THEN** it is rolled back, the deployment fails and the previous version stays online
+
+#### Scenario: Nothing to change
+- **WHEN** all changes were applied before
+- **THEN** the deployment continues without touching the tables
+
 ### Requirement: Sleeping database
 The server SHALL wait for a paused database and retry for up to 15 seconds per request. It SHALL NOT treat an unavailable database as a missing connection.
 
