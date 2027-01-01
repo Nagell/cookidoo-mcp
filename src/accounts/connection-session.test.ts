@@ -256,11 +256,20 @@ describe("session of a connection (in memory)", () => {
   // Needs a clock that jumps, so only in memory.
   async function slowRefresh(seconds: number) {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
-    // Small steps with real pauses, because the encryption takes real time.
-    const pass = async (ms: number) => {
-      for (let t = 0; t < ms; t += 100) {
-        await vi.advanceTimersByTimeAsync(100);
-        await new Promise((done) => setImmediate(done));
+    // The encryption takes real time, longer on a busy machine. The clock stands still meanwhile,
+    // and it moves until something has happened, not for a fixed time.
+    let encrypting = 0;
+    for (const name of ["importKey", "encrypt", "decrypt"] as const) {
+      const real = crypto.subtle[name].bind(crypto.subtle) as (...args: unknown[]) => Promise<never>;
+      vi.spyOn(crypto.subtle, name).mockImplementation((...args: unknown[]) => {
+        encrypting++;
+        return real(...args).finally(() => encrypting--);
+      });
+    }
+    const passUntil = async (done: () => boolean) => {
+      while (!done()) {
+        await new Promise((resume) => setImmediate(resume));
+        if (encrypting === 0) await vi.advanceTimersByTimeAsync(100);
       }
     };
     const access = { user: "anna", connection: randomUUID(), key: createConnectionKey() };
@@ -268,8 +277,12 @@ describe("session of a connection (in memory)", () => {
     await db.store.link({ user: { id: "anna", email: "a@example.com", site: "de-DE" }, connection: { id: access.connection, clientName: "Claude", ...tokens } }, aLogin());
     const fake = fakeCookidoo();
     const original = globalThis.fetch;
+    let refreshing = false;
     vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
-      if (input.endsWith("/token")) await new Promise((done) => setTimeout(done, seconds * 1000));
+      if (input.endsWith("/token")) {
+        refreshing = true;
+        await new Promise((done) => setTimeout(done, seconds * 1000));
+      }
       return original(input, init);
     });
     const open = async () => {
@@ -278,10 +291,12 @@ describe("session of a connection (in memory)", () => {
     };
     const settle = (session: ConnectionSession) => session.accessToken().catch((e: unknown) => String(e));
     const first = settle(await open());
-    await pass(1_000);
-    const second = settle(await open());
-    await pass(60_000);
-    return { fake, results: await Promise.all([first, second]) };
+    await passUntil(() => refreshing);
+    const both = Promise.all([first, settle(await open())]);
+    let settled = false;
+    void both.then(() => (settled = true));
+    await passUntil(() => settled);
+    return { fake, results: await both };
   }
 
   it("waits for a slow refresh of another instance and uses its result", async () => {
