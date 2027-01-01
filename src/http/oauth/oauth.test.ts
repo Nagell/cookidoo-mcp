@@ -254,7 +254,7 @@ describe("connector tokens", () => {
     const signed = await sign(config.keys, "at", { sub: "me@example.com", client_id }, aud);
     const sealed = await seal(config.keys, "at", { sub: "me@example.com", client_id }, aud);
     for (const old of [signed, sealed]) expect((await listTools(app, old)).status).toBe(401);
-    const oldRefresh = await seal(config.keys, "rt", { sub: "me@example.com", client_id, session_end: Date.now() }, { ttlSeconds: 3600 });
+    const oldRefresh = await seal(config.keys, "rt", { sub: "me@example.com", client_id, session_end: Math.floor(Date.now() / 1000) + 3600 }, { ttlSeconds: 3600 });
     expect(await (await refresh(app, oldRefresh)).json()).toMatchObject({ error: "invalid_grant" });
   });
 

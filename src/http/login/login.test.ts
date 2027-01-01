@@ -516,7 +516,7 @@ describe("login for the settings page (account)", () => {
     expect([...fake.active]).toEqual(["refresh-0"]);
     const settings = (await answer(await visit.request("/account/session"))).body;
     expect(settings).toMatchObject({ email: "stored@example.com", connections: [{ current: false }] });
-    // The cookie of this login brings no code even if somebody asks for one.
+    // The cookie of the visit brings no code even if somebody asks for one.
     const res = await token(app, { grant_type: "authorization_code", code: [...visit.cookies.values()][0]!.value, code_verifier: verifier, client_id: "x", redirect_uri: CALLBACK });
     expect(await res.json()).toMatchObject({ error: "invalid_grant" });
   });

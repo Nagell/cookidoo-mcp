@@ -13,7 +13,8 @@ import { pinnedFetch } from "./pinned-fetch.js";
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT_MS = 10_000;
 const MAX_REDIRECTS = 3;
-const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+// Some hosts send good photos as image/jpg or without a real type; the data is checked anyway.
+const IMAGE_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "application/octet-stream"]);
 const IMAGE_FORMATS = new Set(["jpeg", "png", "webp"]);
 // Decoding takes memory for every pixel, however small the file is. The largest photos of
 // phones with 50 megapixels have 8192 × 6144, a little more than the name says.

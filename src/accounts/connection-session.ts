@@ -31,6 +31,9 @@ const gone = () => new ConnectionError("This connection was removed. The user ha
 
 export interface SessionDeps {
   store: AccountStore;
+  // For saving new tokens: a new store has the full time to wait for the database again, even if
+  // this request has used up most of its own.
+  newStore: () => AccountStore;
   access: ConnectionAccess;
   // The row this request already read.
   connection: Connection;
@@ -107,7 +110,7 @@ export class ConnectionSession implements AccessTokenSource {
   }
 
   private async refresh(old: CookidooTokens, owner: string): Promise<string> {
-    const { store, access, endpoints, startedAt } = this.deps;
+    const { access, endpoints, startedAt } = this.deps;
     const oidc = await endpoints();
     if (startedAt + FUNCTION_LIMIT_MS - Date.now() < REFRESH_NEEDS_MS) throw tryAgain();
     let fresh: Tokens;
@@ -122,9 +125,10 @@ export class ConnectionSession implements AccessTokenSource {
     //
     // If the database fails while saving, nobody knows whether it saved. The tokens are then not
     // revoked: if they were saved, the connection goes on, and if not, no copy is left.
+    const saving = this.deps.newStore();
     const save = async (refreshEnd: number) => {
       const stored = await sealTokens(access, fresh, refreshEnd);
-      if (!(await store.saveTokens(access.user, access.connection, owner, stored))) {
+      if (!(await saving.saveTokens(access.user, access.connection, owner, stored))) {
         // The connection was deleted or has a new login, so nothing keeps these tokens.
         await tryRevoke(endpoints, fresh.refreshToken);
         await this.reload();

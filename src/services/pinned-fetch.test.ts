@@ -10,8 +10,8 @@ import { pinnedFetch } from "./pinned-fetch.js";
 
 vi.unmock("./pinned-fetch.js");
 
-// A real TLS server on this computer with a certificate for img.example only. The name does not
-// exist in DNS, so a request that arrives has used the given address.
+// A real TLS server on this computer with a certificate for img.example and localhost.
+// img.example does not exist in DNS, so a request that arrives has used the given address.
 const defaultCa = getCACertificates("default");
 let server: Server;
 let port: number;
@@ -21,7 +21,7 @@ const seen: Array<{ host?: string; sni?: string | false | null }> = [];
 beforeAll(async () => {
   const dir = mkdtempSync(join(tmpdir(), "pinned-fetch-"));
   const config = join(dir, "openssl.cnf");
-  writeFileSync(config, "[req]\ndistinguished_name=dn\nx509_extensions=ext\nprompt=no\n[dn]\nCN=img.example\n[ext]\nsubjectAltName=DNS:img.example\nbasicConstraints=critical,CA:TRUE\n");
+  writeFileSync(config, "[req]\ndistinguished_name=dn\nx509_extensions=ext\nprompt=no\n[dn]\nCN=img.example\n[ext]\nsubjectAltName=DNS:img.example,DNS:localhost\nbasicConstraints=critical,CA:TRUE\n");
   execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-config", config, "-keyout", join(dir, "key.pem"), "-out", join(dir, "cert.pem")], { stdio: "ignore" });
   const key = readFileSync(join(dir, "key.pem"));
   cert = readFileSync(join(dir, "cert.pem"), "utf8");

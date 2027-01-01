@@ -36,7 +36,7 @@ function sessionTests(newStore: () => AccountStore) {
   async function open(access: Access, deps: Partial<SessionDeps> = {}) {
     const own = deps.store ?? newStore();
     const connection = (await own.useConnection(access.user, access.connection))!;
-    return new ConnectionSession({ store: own, access, connection, endpoints: keepEndpoints(), accountLink: async () => LINK, startedAt: Date.now(), ...deps });
+    return new ConnectionSession({ store: own, newStore: () => own, access, connection, endpoints: keepEndpoints(), accountLink: async () => LINK, startedAt: Date.now(), ...deps });
   }
   const stored = async ({ user, connection, key }: Access) => {
     const row = (await store.getConnection(user, connection))!;
@@ -229,6 +229,14 @@ function sessionTests(newStore: () => AccountStore) {
     expect(fake.calls.refresh).toBe(0);
   });
 
+  it("saves new tokens even if the request has no time left for the database", async () => {
+    const fake = cookidoo();
+    const access = await linked();
+    const usedUp: AccountStore = { ...store, saveTokens: async () => Promise.reject(new DatabaseUnavailableError()) };
+    expect(await (await open(access, { store: usedUp, newStore })).accessToken()).toBe("access-1");
+    expect([fake.calls.refresh, (await stored(access)).refreshToken]).toEqual([1, "refresh-1"]);
+  });
+
   it("does not revoke tokens of which nobody knows whether they were saved", async () => {
     const fake = cookidoo();
     const access = await linked();
@@ -287,7 +295,7 @@ describe("session of a connection (in memory)", () => {
     });
     const open = async () => {
       const connection = (await db.store.useConnection("anna", access.connection))!;
-      return new ConnectionSession({ store: db.store, access, connection, endpoints: keepEndpoints(), accountLink: async () => LINK, startedAt: Date.now() });
+      return new ConnectionSession({ store: db.store, newStore: () => db.store, access, connection, endpoints: keepEndpoints(), accountLink: async () => LINK, startedAt: Date.now() });
     };
     const settle = (session: ConnectionSession) => session.accessToken().catch((e: unknown) => String(e));
     const first = settle(await open());

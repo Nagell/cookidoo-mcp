@@ -42,7 +42,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     if (!site) throw new Error("The saved site is not in the list");
     const accountLink = () => createAccountLink(config, access);
     // One client per request and connection: nothing of a user stays in the instance.
-    const session = new ConnectionSession({ store, access, connection, endpoints, accountLink, startedAt });
+    const session = new ConnectionSession({ store, newStore: deps.accounts, access, connection, endpoints, accountLink, startedAt });
     return handleMcp(c.req.raw, {
       store: new CookidooClient(site, session),
       labels: labelsFor(site.locale),

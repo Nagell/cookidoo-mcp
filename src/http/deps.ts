@@ -7,7 +7,8 @@ import type { EndpointSource } from "../cookidoo/auth.js";
 
 export interface AppDeps {
   config: ServerConfig;
-  // A new one per request, because the time to wait for the database counts per store.
+  // A new one per request, because the time to wait for the database counts per store. Saving
+  // refreshed Cookidoo tokens takes one of its own.
   accounts: () => AccountStore;
   // Shared by all requests of an instance: the addresses hold no user data.
   endpoints: EndpointSource;

@@ -96,6 +96,9 @@ export class Database {
         if (kind === "unavailable") break;
       }
     }
+    // The only place that knows why, such as Neon's plan limit (402). The message only: the error
+    // object may hold the query.
+    console.error(JSON.stringify({ database: "unavailable", cause: lastError instanceof Error ? lastError.message.slice(0, 200) : "no time left" }));
     throw new DatabaseUnavailableError(lastError);
   }
 

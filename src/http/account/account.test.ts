@@ -77,6 +77,12 @@ describe("opening the settings", () => {
     expect(await settings(browser)).toEqual(LOGIN_REQUIRED);
   });
 
+  it("keeps an open visit when the same link is opened a second time", async () => {
+    const { browser, ticket } = await setup();
+    expect(await answer(await browser.post("/account/session", { ticket }))).toEqual(LOGIN_REQUIRED);
+    expect((await settings(browser)).status).toBe(200);
+  });
+
   it("asks for a login when the ticket is older than 15 minutes, or the visit", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const { app, first, browser } = await setup();

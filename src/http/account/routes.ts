@@ -26,9 +26,10 @@ export function mountAccount(app: Hono<AppEnv>, deps: AppDeps): void {
   const { config } = deps;
   const ownPage = fromOwnPage(config);
 
+  const refused = (c: Context) => c.json({ error: "login_required" }, 401);
   const loginRequired = (c: Context) => {
     endVisit(c, config);
-    return c.json({ error: "login_required" }, 401);
+    return refused(c);
   };
   const settings = ({ email, site, connections }: Account, current: string | undefined) => ({
     email,
@@ -60,13 +61,14 @@ export function mountAccount(app: Hono<AppEnv>, deps: AppDeps): void {
     const body = ticketBody.safeParse(await readJson(c)).data;
     if (!body) return invalidInput(c);
     const ticket = await readTicket(config.keys, body.ticket);
-    if (!ticket) return loginRequired(c);
+    // A bad ticket says nothing about a visit that is open in another tab, so that one goes on.
+    if (!ticket) return refused(c);
     const { user, connection } = ticket.access;
     const accounts = deps.accounts();
     // Read first: a ticket is only used up when there is an answer to give for it.
     const account = await accounts.getAccount(user);
-    if (!account?.connections.some(({ id }) => id === connection)) return loginRequired(c);
-    if (!(await accounts.useTicket(ticket.id, ticket.expiresAt))) return loginRequired(c);
+    if (!account?.connections.some(({ id }) => id === connection)) return refused(c);
+    if (!(await accounts.useTicket(ticket.id, ticket.expiresAt))) return refused(c);
     await setVisit(c, config, { user, access: ticket.access });
     return c.json(settings(account, connection));
   });
