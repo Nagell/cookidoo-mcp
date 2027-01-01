@@ -34,6 +34,14 @@ The server SHALL let anyone link their Cookidoo account on its own page, without
 - **WHEN** one login is submitted twice at the same time and Cookidoo accepts both
 - **THEN** only one leads on, and the tokens of the other are revoked
 
+#### Scenario: Login could not be saved
+- **WHEN** Cookidoo accepts the login but saving it fails
+- **THEN** the login does not count as used, and the user can send the form again
+
+#### Scenario: Unknown whether the login was saved
+- **WHEN** the database stops answering while the login is saved
+- **THEN** the server answers `unavailable` and does not revoke the new tokens, because they may be stored. If they were, sending the form again gets `request_expired`
+
 #### Scenario: Request from another site
 - **WHEN** a submission has a foreign or missing `Origin` or is not JSON
 - **THEN** the server refuses it and sends nothing to Cookidoo

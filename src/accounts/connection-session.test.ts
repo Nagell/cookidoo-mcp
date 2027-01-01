@@ -13,6 +13,8 @@ import { createConnectionKey, decryptTokens } from "./token-encryption.js";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
+// A login that was not used yet.
+const aLogin = () => ({ ticketId: `login:${randomUUID()}`, expiresAt: new Date(Date.now() + HOUR) });
 const LINK = "https://mcp.example.test/account/#t=ticket";
 
 // Every instance gets its own store, as every request does.
@@ -26,7 +28,7 @@ function sessionTests(newStore: () => AccountStore) {
   async function linked({ user = `user-${randomUUID()}`, access = "access-old", refresh = "refresh-old", endsIn = -HOUR, refreshEndsIn = 20 * DAY } = {}) {
     const connection = { connection: randomUUID(), key: createConnectionKey() };
     const stored = await sealTokens(connection, { accessToken: access, refreshToken: refresh, expiresAt: Date.now() + endsIn }, Date.now() + refreshEndsIn);
-    await store.link({ user: { id: user, email: "me@example.com", site: "de-DE" }, connection: { id: connection.connection, clientName: "Claude", ...stored } });
+    await store.link({ user: { id: user, email: "me@example.com", site: "de-DE" }, connection: { id: connection.connection, clientName: "Claude", ...stored } }, aLogin());
     return { user, ...connection };
   }
   type Access = Awaited<ReturnType<typeof linked>>;
@@ -167,7 +169,7 @@ function sessionTests(newStore: () => AccountStore) {
     vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
       if (input.endsWith("/token")) {
         const newer = await sealTokens(access, { accessToken: "access-newer", refreshToken: "refresh-newer", expiresAt: Date.now() + HOUR }, Date.now() + 30 * DAY);
-        await store.renewConnection(access.user, access.connection, "me@example.com", newer);
+        await store.renewConnection(access.user, access.connection, "me@example.com", newer, aLogin());
       }
       return original(input, init);
     });
@@ -206,7 +208,7 @@ function sessionTests(newStore: () => AccountStore) {
   it("does not overwrite a new login that was saved during a refresh", async () => {
     const access = await linked();
     const newer = await sealTokens(access, { accessToken: "access-newer", refreshToken: "refresh-newer", expiresAt: Date.now() + HOUR }, Date.now() + 30 * DAY);
-    const fake = during("/token", () => store.renewConnection(access.user, access.connection, "me@example.com", newer));
+    const fake = during("/token", () => store.renewConnection(access.user, access.connection, "me@example.com", newer, aLogin()));
     expect(String(await failure((await open(access)).accessToken()))).toMatch(/Try again/);
     expect(await stored(access)).toMatchObject({ refreshToken: "refresh-newer" });
     expect([...fake.active]).toEqual([]);
@@ -263,7 +265,7 @@ describe("session of a connection (in memory)", () => {
     };
     const access = { user: "anna", connection: randomUUID(), key: createConnectionKey() };
     const tokens = await sealTokens(access, { accessToken: "access-old", refreshToken: "refresh-old", expiresAt: 0 }, Date.now() + DAY);
-    await db.store.link({ user: { id: "anna", email: "a@example.com", site: "de-DE" }, connection: { id: access.connection, clientName: "Claude", ...tokens } });
+    await db.store.link({ user: { id: "anna", email: "a@example.com", site: "de-DE" }, connection: { id: access.connection, clientName: "Claude", ...tokens } }, aLogin());
     const fake = fakeCookidoo();
     const original = globalThis.fetch;
     vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {

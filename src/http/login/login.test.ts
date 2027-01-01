@@ -269,15 +269,75 @@ describe("POST /login/session", () => {
     db.setUnavailable(false);
     expect((await browser.login(session)).status).toBe(200);
   });
+});
 
-  it("revokes the new tokens when the database goes away after the Cookidoo login", async () => {
+describe("a login that Cookidoo accepted but the database did not save", () => {
+  const UNAVAILABLE = { status: 503, body: { error: "unavailable" } };
+  type Saving = "link" | "renewConnection" | "updateEmail";
+
+  // The first call of `method` ends with `error`, before or after it was saved.
+  function failing(method: Saving, error: Error, saves = false) {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    for (const method of ["useTicket", "link"] as const) {
-      const { browser, fake } = setup({}, (store) => ({ ...store, [method]: () => Promise.reject(new DatabaseUnavailableError()) }));
-      expect(await answer(await browser.login(await start(browser)))).toEqual({ status: 503, body: { error: "unavailable" } });
-      expect(fake.calls.codeGrant).toBe(1);
-      expect([...fake.active], method).toEqual([]);
+    let failed = false;
+    return setup({}, (store) => ({
+      ...store,
+      [method]: async (...args: never[]) => {
+        const save = () => (store[method] as (...args: never[]) => Promise<unknown>)(...args);
+        if (failed) return save();
+        failed = true;
+        if (saves) await save();
+        throw error;
+      },
+    }));
+  }
+  async function renewal(made: ReturnType<typeof setup>) {
+    const visit = await visitor(made.app, (await connect(made.browser)).access_token);
+    return { visit, session: await visit.openLogin("/account/login?renew=1") };
+  }
+
+  it("can be sent again with the same form", async () => {
+    const first = failing("link", new DatabaseUnavailableError());
+    const session = await start(first.browser);
+    expect(await answer(await first.browser.login(session))).toEqual(UNAVAILABLE);
+    expect((await first.browser.login(session)).status).toBe(200);
+    expect(first.db.connections.size).toBe(1);
+
+    const renewing = failing("renewConnection", new DatabaseUnavailableError());
+    const again = await renewal(renewing);
+    expect(await answer(await again.visit.login(again.session))).toEqual(UNAVAILABLE);
+    expect((await again.visit.login(again.session)).status).toBe(200);
+
+    const settings = failing("updateEmail", new DatabaseUnavailableError());
+    await connect(settings.browser);
+    const account = await settings.browser.openLogin("/account/login");
+    expect(await answer(await settings.browser.login(account))).toEqual(UNAVAILABLE);
+    expect((await settings.browser.login(account)).status).toBe(200);
+  });
+
+  it("keeps tokens of which nobody knows whether they were saved", async () => {
+    for (const saves of [true, false]) {
+      const { browser, db, fake } = failing("link", new DatabaseUnavailableError(), saves);
+      expect(await answer(await browser.login(await start(browser)))).toEqual(UNAVAILABLE);
+      expect(db.connections.size).toBe(saves ? 1 : 0);
+      expect(fake.calls.revoke).toBe(0);
     }
+    const made = failing("renewConnection", new DatabaseUnavailableError(), true);
+    const { visit, session } = await renewal(made);
+    expect(await answer(await visit.login(session))).toEqual(UNAVAILABLE);
+    expect(made.fake.active).toContain("login-2");
+  });
+
+  it("revokes tokens that were certainly not saved", async () => {
+    const refused = failing("link", new Error("refused by the database"));
+    const session = await start(refused.browser);
+    expect((await refused.browser.login(session)).status).toBe(500);
+    expect([...refused.fake.active]).toEqual([]);
+    expect((await refused.browser.login(session)).status).toBe(200);
+    // For the settings page the tokens are never saved.
+    const settings = failing("updateEmail", new DatabaseUnavailableError());
+    await connect(settings.browser);
+    expect((await settings.browser.login(await settings.browser.openLogin("/account/login"))).status).toBe(503);
+    expect([...settings.fake.active]).toEqual(["refresh-0"]);
   });
 });
 
