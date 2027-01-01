@@ -21,4 +21,4 @@ The tool SHALL take no input and return a link to the account page with a ticket
 
 #### Scenario: User wants to change the language or disconnect
 - **WHEN** the user asks to change settings, log in again, disconnect or delete their data
-- **THEN** the tool returns the link and says that it is valid for 15 minutes and needs Google sign-in
+- **THEN** the tool returns the link and says that it works once, is valid for 15 minutes and should not be shared

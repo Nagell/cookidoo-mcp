@@ -1,34 +1,34 @@
 ## ADDED Requirements
 
 ### Requirement: Link a Cookidoo account in the browser
-The server SHALL let a signed-in user link a Cookidoo account on its own page. Tools SHALL NOT accept Cookidoo credentials. Each link SHALL create a connection for the AI client that started it.
+The server SHALL let anyone link their Cookidoo account on its own page, without any other sign-in. Tools SHALL NOT accept Cookidoo credentials. Each link SHALL create a connection for the AI client that started it.
 
 #### Scenario: Successful link
-- **WHEN** a signed-in user submits a correct Cookidoo email and password
+- **WHEN** a user submits a correct Cookidoo email and password
 - **THEN** the server logs in to Cookidoo once, stores the encrypted tokens and continues to the AI client
 
 #### Scenario: Returning user
-- **WHEN** a user whose Google email is already known signs in again
-- **THEN** the page preselects their saved language and keeps their other connections
+- **WHEN** a user whose Cookidoo account id is already known logs in again
+- **THEN** the server loads their saved settings, updates their email and keeps their other connections
 
 #### Scenario: Wrong credentials
 - **WHEN** Cookidoo rejects the login
 - **THEN** the page shows an error, keeps the email but not the password, and stores nothing except the attempt
 
-#### Scenario: No valid sign-in
+#### Scenario: No valid request
 - **WHEN** the form is opened or submitted without a valid sealed request and the matching cookie
 - **THEN** the server refuses it and sends nothing to Cookidoo
 
 #### Scenario: Too many attempts
-- **WHEN** a user submits the form more than 5 times within 15 minutes, or all users together more than 30 times within an hour, on any instance
+- **WHEN** a user submits the form more than 5 times for one email or 10 times from one IP address within 15 minutes, or all users together more than 100 times within an hour, on any instance
 - **THEN** the server refuses further attempts without contacting Cookidoo
 
 ### Requirement: No stored password
-The server SHALL use the Cookidoo password only for the login in the same request and SHALL NOT store or log the password or the Cookidoo email.
+The server SHALL use the Cookidoo password only for the login in the same request and SHALL NOT store or log it.
 
 #### Scenario: After linking
 - **WHEN** an account was linked
-- **THEN** neither the database nor the logs contain the password or the Cookidoo email
+- **THEN** neither the database nor the logs contain the password
 
 ### Requirement: Tokens unreadable from storage
 Cookidoo tokens SHALL be encrypted with a random key per connection. The key SHALL NOT be stored or logged by the server and SHALL only leave it inside encrypted connector tokens and tickets.
@@ -49,19 +49,23 @@ The link page SHALL say, visible without opening anything, that it is unofficial
 - **THEN** the short notice is visible and the accordion is closed
 
 ### Requirement: Account page
-`/account` SHALL require Google sign-in and show the language setting and the user's connections.
+`/account` SHALL require a ticket from the chat or a Cookidoo login, and show the linked Cookidoo email, the language setting and the user's connections.
 
 #### Scenario: Change the language
 - **WHEN** the user saves another language
 - **THEN** the next tool call of every connection uses it
 
 #### Scenario: Opened from the chat
-- **WHEN** the page is opened with a valid ticket and the Google email matches its connection
-- **THEN** the user can also log in to Cookidoo again for that connection, and the AI client keeps working without reconnecting
+- **WHEN** the page is opened with a valid ticket
+- **THEN** no login is needed, and the user can also log in to the same Cookidoo account again for that connection, so that the AI client keeps working without reconnecting
 
-#### Scenario: Ticket of another user
-- **WHEN** the ticket belongs to a different email or is older than 15 minutes
-- **THEN** it is ignored
+#### Scenario: Opened directly
+- **WHEN** the page is opened without a ticket and the user logs in with Cookidoo
+- **THEN** the page shows their settings, and the tokens of that login are revoked and not stored
+
+#### Scenario: Used or expired ticket
+- **WHEN** the ticket was used before or is older than 15 minutes
+- **THEN** it is refused and the page asks for the Cookidoo login
 
 ### Requirement: Disconnect and delete
 The account page SHALL let users disconnect one connection or delete everything, and SHALL ask for confirmation first.

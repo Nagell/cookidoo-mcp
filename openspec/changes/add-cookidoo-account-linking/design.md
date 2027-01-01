@@ -12,6 +12,7 @@ Measured on 2027-01-01 with a real login through the app client (`mobile-android
 | Refresh token | opaque, 30 days (introspection: `exp - iat` = 2592000 s) |
 | Refresh | works, and returns a new refresh token |
 | Introspection and revocation | both answer 200 to the public client |
+| Account id | the token response has `sub` and `identity_id` |
 | Device login (`device_authorization_endpoint`) | refused: `unauthorized_client`, only DEVICE clients |
 
 Not known: whether a refresh starts a new 30 days or keeps the first end date, and whether a revoked token is really refused. Both are tasks.
@@ -33,7 +34,7 @@ From Neon's documentation (read 2027-01-01):
 
 Goals: one Cookidoo account per user, no stored password, no password in the chat, tokens the operator cannot read from the database, settings and deletion by the user.
 
-Non-goals: a general user system, sign-in without Google, protection against an operator who changes the code (see D2).
+Non-goals: a general user system, choosing who may use the server, protection against an operator who changes the code (see D2).
 
 ## Decisions
 
@@ -64,15 +65,27 @@ Consequences:
 
 Rejected: one server key for all rows. It is simpler and allows one login for several clients, but the operator could read every token.
 
-### D3. The Google email identifies the user
+### D3. The Cookidoo login identifies the user
 
-Google sign-in already gives a verified email on every visit, and it finds the user's settings again. It can differ from the Cookidoo email, which is not stored. The Google email is stored in plain text, so that the operator can tell users about an incident.
+Google sign-in only existed to check the allowlist. Without the list, a successful Cookidoo login is proof enough, needs no Google account and saves a step.
+
+The token response carries an account id (`sub`). It is the key of the user's record, because it should stay the same when someone changes their Cookidoo email (to be confirmed with two logins). The email is stored next to it, to show which account is linked and to reach users after an incident. It is updated on every login.
+
+What Google also did, and what replaces it:
+
+| Google sign-in | Now |
+| --- | --- |
+| Kept strangers away from the password form | limits per email, per IP address and for the server (D8) |
+| Protected links from the chat | tickets work once and for 15 minutes (D7) |
+| Let users back into `/account` | a ticket from the chat, or a Cookidoo login |
+| Let the owner choose who may use the server | nothing; everyone with a Cookidoo account can |
 
 ### D4. Tables
 
-- `users`: `email` (primary key, lower case), `locale`, `created_at`, `updated_at`
-- `connections`: `id`, `email` (foreign key, `ON DELETE CASCADE`), `client_name`, `tokens` (encrypted), `country`, `refresh_expires_at`, `lease_owner`, `lease_until`, `created_at`, `last_used_at`
-- `login_attempts`: `email`, `at`; rows older than an hour are removed. Deleting an account does not remove them earlier, or it would reset the limits.
+- `users`: `id` (Cookidoo account id, primary key), `email`, `locale`, `created_at`, `updated_at`
+- `connections`: `id`, `user_id` (foreign key, `ON DELETE CASCADE`), `client_name`, `tokens` (encrypted), `country`, `refresh_expires_at`, `lease_owner`, `lease_until`, `created_at`, `last_used_at`
+- `login_attempts`: `email_hash`, `ip_hash`, `at`. Both are keyed hashes, and rows older than an hour are removed. Deleting an account does not remove them earlier, or it would reset the limits.
+- `used_tickets`: `id`, `expires_at`; removed after expiry
 
 The country belongs to the connection because it selects the Cookidoo site of the login. The language can change at any time.
 
@@ -93,43 +106,42 @@ A timeout or 5xx from Cookidoo keeps the stored tokens. Only a refusal marks the
 
 ### D7. Links from the chat to the account page
 
-`account_settings` returns `<BASE_URL>/account#t=<ticket>`. The ticket is encrypted, valid for 15 minutes, and holds the connection id and its key. It sits behind `#`, so browsers do not send it in the address and it does not reach request logs; a small script posts it. It only works after Google sign-in with the same email, so a copied link is useless to others.
+`account_settings` returns `<BASE_URL>/account#t=<ticket>`. The ticket is encrypted, valid for 15 minutes and for one use, and holds the connection id and its key. It sits behind `#`, so browsers do not send it in the address and it does not reach request logs; a small script posts it. The server answers with a sealed session cookie for 15 minutes.
+
+Whoever opens the link first gets in, so the tool text says not to share it. They can change the language, disconnect and delete the stored data, but they see no token, password or recipe.
 
 With a ticket, the page can also:
 
-- log in to Cookidoo again for an expired connection with the same key, so the AI client keeps working without reconnecting. Tool errors for an expired login carry such a link.
+- log in to Cookidoo again for an expired connection with the same key, so the AI client keeps working without reconnecting. It must be the same Cookidoo account. Tool errors for an expired login carry such a link.
 - revoke the Cookidoo token on disconnect.
 
-Without a ticket (the user typed `/account`), settings and deletion work, but the server cannot decrypt the token to revoke it. Deleting the row destroys the only copy, which nobody could read, and Cookidoo lets it expire within 30 days. The page points this out and suggests opening it from the chat.
+Without a ticket (the user typed `/account`), the page asks for the Cookidoo login. The tokens from that login only prove who the user is and are revoked at once. Settings and deletion then work, but the server cannot decrypt the stored tokens of a connection to revoke them. Deleting the row destroys the only copy, which nobody could read, and Cookidoo lets it expire within 30 days. The page points this out and suggests opening it from the chat.
 
-### D8. Open sign-in
+### D8. Login limits
 
-`ALLOWED_EMAILS=*` admits every verified Google account. An explicit `*` instead of an empty value keeps a fork from opening by mistake. Consequences:
-
-- The form could be used to try stolen Cookidoo passwords. Attempts are therefore counted in the database: 5 per user in 15 minutes, and 30 per hour for the whole server.
-- A list can be set again at any time and blocks everyone else at the next call.
+The form is public and could be used to try stolen Cookidoo passwords. Attempts are counted in the database before Cookidoo is contacted: 5 per email and 10 per IP address in 15 minutes, and 100 per hour for the whole server. The server-wide limit protects the server from being blocked by Cookidoo, at the price that an attacker can use it up and stop new logins for a while. Existing connections keep working.
 
 ### D9. Notice and responsibility
 
 Visible above the button: "Unofficial, not from Vorwerk. We use your password once to log in and do not store it. We store an encrypted key to your Cookidoo account. Your AI can create, change and delete your own recipes with it."
 
-Accordion: what is stored (Google email, language, country, encrypted tokens, times), where (Neon, Frankfurt), who processes it (Vercel, Neon), encryption in transit and of the stored tokens, that the operator cannot read the stored tokens but runs the server that uses them, how long, how to delete (deleted rows leave Neon's history after 6 hours), who the operator is and how to reach them, and the disclaimer: a free private project without warranty, and the operator takes no responsibility for what the AI does in the account.
+Accordion: what is stored (Cookidoo email and account id, language, country, encrypted tokens, times), where (Neon, Frankfurt), who processes it (Vercel, Neon), encryption in transit and of the stored tokens, that the operator cannot read the stored tokens but runs the server that uses them, how long, how to delete (deleted rows leave Neon's history after 6 hours), who the operator is and how to reach them, and the disclaimer: a free private project without warranty, and the operator takes no responsibility for what the AI does in the account.
 
 The wording says "as far as the law allows". A disclaimer does not remove the operator's duties for personal data or liability for intent and gross negligence. The text is not legal advice and the owner should have it checked before opening the server.
 
 ### D10. Transport
 
-Every hop uses HTTPS or TLS: browser and AI client to Vercel, Vercel to Cookidoo, Google and Neon. This is not end-to-end encryption: the server sees the password for the moment of the login, and the page does not claim otherwise.
+Every hop uses HTTPS or TLS: browser and AI client to Vercel, Vercel to Cookidoo and Neon. This is not end-to-end encryption: the server sees the password for the moment of the login, and the page does not claim otherwise.
 
 ### D11. The form
 
-- Only reachable with the sealed request from a fresh Google sign-in and the matching cookie.
+- `/authorize` checks the client as today, seals the request and sends the browser to the form. Submitting needs that sealed request and the matching cookie.
 - `Cache-Control: no-store`, a CSP without third-party content, `frame-ancestors 'none'`, `Referrer-Policy: no-referrer`.
 - German and English, in the style of the info page.
 
 ## Risks / Trade-offs
 
-- **People type a Cookidoo password into a page that is not Vorwerk's.** Browsers may flag it as phishing, more so once it is public.
+- **People type a Cookidoo password into a page that is not Vorwerk's.** Browsers may flag it as phishing, more so as it is now the first thing a visitor of the sign-in sees.
 - **Cloudflare or Vorwerk may block many logins from one server.** The server-wide limit helps; a block would hit every user.
 - **Vorwerk's terms** may not allow this, and a public instance is easier to notice than a private one.
 - **The 30 days may not extend** → a login about once a month.
@@ -139,10 +151,9 @@ Every hop uses HTTPS or TLS: browser and AI client to Vercel, Vercel to Cookidoo
 
 ## Migration
 
-1. Create the database, set the new variables. Keep `ALLOWED_EMAILS` as it is.
+1. Create the database, set the new variables and have the notice checked. The server is open from the first deploy.
 2. Deploy. Access and refresh tokens from before have no connection, so Claude asks everyone to sign in again.
 3. The owner links first and checks a recipe, then the family.
-4. Publish the Google app and set `ALLOWED_EMAILS=*`.
-5. Remove `COOKIDOO_EMAIL` and `COOKIDOO_PASSWORD`.
+4. Remove `COOKIDOO_EMAIL`, `COOKIDOO_PASSWORD`, `ALLOWED_EMAILS` and the Google variables, and delete the Google OAuth app.
 
-Rollback: redeploy the previous version, which needs the two old variables, so remove them last.
+Rollback: redeploy the previous version, which needs the old variables and the Google app, so remove them last.
