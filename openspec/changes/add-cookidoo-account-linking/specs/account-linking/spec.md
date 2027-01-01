@@ -16,12 +16,16 @@ The server SHALL let anyone link their Cookidoo account on its own page, without
 - **THEN** the page shows an error, keeps the email but not the password, and stores nothing except the attempt
 
 #### Scenario: No valid request
-- **WHEN** the form is opened or submitted without a valid sealed request and the matching cookie
+- **WHEN** a login form is submitted, or the link page opened, without a valid sealed request and the matching cookie
 - **THEN** the server refuses it and sends nothing to Cookidoo
 
 #### Scenario: Too many attempts
-- **WHEN** a user submits the form more than 5 times for one email or 10 times from one IP address within 15 minutes, or all users together more than 100 times within an hour, on any instance
+- **WHEN** a user submits the form more than 5 times for one email, or 10 times from one IP address within 15 minutes, or all users together more than 100 times within an hour, on any instance
 - **THEN** the server refuses further attempts without contacting Cookidoo
+
+#### Scenario: Target of the sign-in
+- **WHEN** the link page is shown
+- **THEN** it names the place the sign-in returns to, taken from the redirect address
 
 ### Requirement: No stored password
 The server SHALL use the Cookidoo password only for the login in the same request and SHALL NOT store or log it.
@@ -31,7 +35,7 @@ The server SHALL use the Cookidoo password only for the login in the same reques
 - **THEN** neither the database nor the logs contain the password
 
 ### Requirement: Tokens unreadable from storage
-Cookidoo tokens SHALL be encrypted with a random key per connection. The key SHALL NOT be stored or logged by the server and SHALL only leave it inside encrypted connector tokens and tickets.
+Cookidoo tokens SHALL be encrypted with a random key per connection. The key SHALL NOT be stored or logged by the server and SHALL only leave it encrypted, inside authorization codes, connector tokens, tickets and the account page's session cookie.
 
 #### Scenario: Database and server secrets
 - **WHEN** someone has the whole database and all environment variables, but no connector token
@@ -42,18 +46,18 @@ Cookidoo tokens SHALL be encrypted with a random key per connection. The key SHA
 - **THEN** the server refuses them
 
 ### Requirement: Clear notice
-The link page SHALL say, visible without opening anything, that it is unofficial, that the password is used once and not stored, that an encrypted key is stored, and that the AI can create, change and delete the user's own recipes. An accordion SHALL explain what is stored, where, for how long, how it is encrypted, what the operator can and cannot see, how to delete it, who the operator is, and the disclaimer, in German and English.
+The link page SHALL say, visible without opening anything, that it is unofficial, that the password is used once and not stored, that an encrypted key with access to the Cookidoo account is stored, and that the AI can create, change and delete the user's own recipes. An accordion SHALL explain what is stored, where, for how long, how it is encrypted, what the operator can and cannot see, how to delete it, who the operator is, and the disclaimer, in German and English.
 
 #### Scenario: Page opened
 - **WHEN** the link page is shown
 - **THEN** the short notice is visible and the accordion is closed
 
 ### Requirement: Account page
-`/account` SHALL require a ticket from the chat or a Cookidoo login, and show the linked Cookidoo email, the language setting and the user's connections.
+`/account` SHALL require a ticket from the chat or a Cookidoo login, and show the linked Cookidoo email, the Cookidoo site and the user's connections.
 
-#### Scenario: Change the language
-- **WHEN** the user saves another language
-- **THEN** the next tool call of every connection uses it
+#### Scenario: Change the site
+- **WHEN** the user saves another Cookidoo site
+- **THEN** the next tool call of every connection uses its address, locale and label language
 
 #### Scenario: Opened from the chat
 - **WHEN** the page is opened with a valid ticket
@@ -62,6 +66,10 @@ The link page SHALL say, visible without opening anything, that it is unofficial
 #### Scenario: Opened directly
 - **WHEN** the page is opened without a ticket and the user logs in with Cookidoo
 - **THEN** the page shows their settings, and the tokens of that login are revoked and not stored
+
+#### Scenario: Opened directly by an unknown account
+- **WHEN** the account that logged in has no record
+- **THEN** the page says that nothing is stored and creates nothing
 
 #### Scenario: Used or expired ticket
 - **WHEN** the ticket was used before or is older than 15 minutes
@@ -84,14 +92,21 @@ The account page SHALL let users disconnect one connection or delete everything,
 
 #### Scenario: Delete everything
 - **WHEN** the user confirms deleting everything
-- **THEN** the user and all connections are deleted, login attempts disappear within an hour or at the next cleanup, and the AI clients must sign in again
+- **THEN** the user and all connections are deleted, the token of the ticket's connection is revoked at Cookidoo, and the AI clients must sign in again
 
-#### Scenario: Expired connections
-- **WHEN** an account is linked and other connections expired more than 30 days ago
-- **THEN** those connections are deleted, and so are users without any connection
+### Requirement: Daily cleanup
+A daily job SHALL delete login attempts older than an hour, expired tickets, connections whose Cookidoo login ended more than 30 days ago, and users without any connection. It SHALL only run with the correct `CRON_SECRET`.
+
+#### Scenario: Quiet server
+- **WHEN** nobody uses the server for weeks
+- **THEN** expired data is still deleted
+
+#### Scenario: Called by a stranger
+- **WHEN** the job's address is called without the secret
+- **THEN** the server answers 401 and deletes nothing
 
 ### Requirement: Sleeping database
-The server SHALL wait for a paused database and retry for up to 15 seconds.
+The server SHALL wait for a paused database and retry for up to 15 seconds per request. It SHALL NOT treat an unavailable database as a missing connection.
 
 #### Scenario: Database wakes up
 - **WHEN** the first query fails or times out because the database is starting
@@ -99,4 +114,8 @@ The server SHALL wait for a paused database and retry for up to 15 seconds.
 
 #### Scenario: Database unavailable
 - **WHEN** the database does not answer in time or its plan limit is reached
-- **THEN** the page or tool says that the service is temporarily unavailable, and no Cookidoo token is refreshed
+- **THEN** the page or tool says that the service is temporarily unavailable, `/mcp` and `/token` answer 503, and no Cookidoo token is refreshed
+
+#### Scenario: Client after an outage
+- **WHEN** the database is available again
+- **THEN** the AI client continues with its existing connection, without a new sign-in

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Cookidoo login as sign-in
-An authorization code SHALL only be issued after a successful Cookidoo login on the server's own page. Every Cookidoo account SHALL be accepted.
+An authorization code SHALL only be issued after a successful Cookidoo login on the server's own page. Every Cookidoo account that can log in with email and password SHALL be accepted.
 
 #### Scenario: Successful sign-in
 - **WHEN** a user completes the Cookidoo login in the browser opened by Claude Desktop
@@ -24,7 +24,7 @@ Authorization codes, access tokens and refresh tokens SHALL be encrypted with `A
 
 #### Scenario: Connection deleted
 - **WHEN** a token is used whose connection no longer exists
-- **THEN** `/mcp` answers 401, the token endpoint returns `invalid_grant`, and Claude must sign in again
+- **THEN** `/mcp` answers 401, the token endpoint returns `invalid_grant`, and Claude must sign in again. The connection is looked up on every request, so this takes effect at once
 
 #### Scenario: Global revocation
 - **WHEN** `AUTH_SECRET` is rotated and redeployed

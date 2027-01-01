@@ -9,7 +9,7 @@ The server SHALL authenticate to Cookidoo using the same flow as the Cookidoo mo
 
 #### Scenario: Two users
 - **WHEN** two users call tools on the same instance
-- **THEN** each call uses only the caller's own Cookidoo tokens, country and locale
+- **THEN** each call uses only the caller's own Cookidoo tokens and site
 
 #### Scenario: Expired access token
 - **WHEN** a Cookidoo call returns 401 or the token is within 60 seconds of expiry
@@ -17,7 +17,7 @@ The server SHALL authenticate to Cookidoo using the same flow as the Cookidoo mo
 
 #### Scenario: Concurrent refresh
 - **WHEN** several calls for one connection, on one or several instances, find the token expiring at the same time
-- **THEN** exactly one refresh runs and the others use its result; a rotated refresh token replaces the old one, and a response without one keeps the old one
+- **THEN** exactly one refresh runs, and the others use its result or ask to try again after 20 seconds; a rotated refresh token replaces the old one, and a response without one keeps the old one
 
 #### Scenario: Refresh rejected
 - **WHEN** Cookidoo refuses the refresh token
