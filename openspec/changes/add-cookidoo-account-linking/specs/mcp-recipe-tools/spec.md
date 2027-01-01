@@ -42,6 +42,13 @@ The tool SHALL take no input and return a link to the account page with a ticket
 - **WHEN** the user asks to change the Cookidoo site or language, log in again, disconnect or delete their data
 - **THEN** the tool returns the link and says that it works once, is valid for 15 minutes and should not be shared
 
+### Requirement: Recipe size limits
+`create_recipe` and `update_recipe` SHALL accept at most 200 ingredients, 200 steps with 100 parts each and 200 hints. A name, ingredient line, chip or label SHALL have at most 500 characters, and the text of a step part or a hint at most 5000.
+
+#### Scenario: Oversized recipe
+- **WHEN** a call sends 20,000 ingredient lines
+- **THEN** it is refused by the input check, before any recipe work and without contacting Cookidoo
+
 ### Requirement: Image downloads stay on the checked address
 An image download SHALL connect to the address that was checked as public, so that a host cannot answer the check with a public address and the download with an internal one.
 
