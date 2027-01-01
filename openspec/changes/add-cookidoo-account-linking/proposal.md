@@ -14,6 +14,7 @@ Everyone on the allowlist writes recipes into one Cookidoo account, the one in t
 - The login page and the settings page themselves are a separate change, `add-login-page`, so that two people can work at the same time. This change provides the addresses behind them, as agreed in [docs/login-contract.md](../../../docs/login-contract.md) and [docs/account-contract.md](../../../docs/account-contract.md).
 - The info page at `/` gets the look of the new pages.
 - Every tool call uses the Cookidoo account and site of the user who makes it. Germany, Austria, Switzerland (German) and the United Kingdom are offered first, because one login was tested on all four.
+- ChatGPT can connect as well. Today it stops at the first OAuth step, because `/register` only accepts Claude's callback addresses and apps on the same computer.
 - A daily job removes expired data.
 - Database changes are applied automatically during the production deployment.
 - Image downloads close a known gap (scan finding s4-5) that mattered less while only friends could use the server.
@@ -21,7 +22,7 @@ Everyone on the allowlist writes recipes into one Cookidoo account, the one in t
 - **BREAKING**: `COOKIDOO_EMAIL` and `COOKIDOO_PASSWORD` are removed. Every user, the owner included, links an account. `COOKIDOO_COUNTRY` and `COOKIDOO_LOCALE` are removed too; the browser language preselects the site.
 - **BREAKING**: `DATABASE_URL`, `CRON_SECRET`, `OPERATOR_NAME` and `OPERATOR_CONTACT` are required.
 
-Out of scope: the HTML, CSS, JavaScript and texts of the login and settings pages (`add-login-page`), and ChatGPT support (its own change, because it needs other redirect addresses and a real test).
+Out of scope: the HTML, CSS, JavaScript and texts of the login and settings pages (`add-login-page`).
 
 ## Capabilities
 
@@ -31,7 +32,7 @@ Out of scope: the HTML, CSS, JavaScript and texts of the login and settings page
 
 ### Modified Capabilities
 
-- `connector-auth`: the Cookidoo login replaces Google sign-in and the allowlist.
+- `connector-auth`: the Cookidoo login replaces Google sign-in and the allowlist; ChatGPT as a client.
 - `cookidoo-client`: tokens come from the caller's connection and are refreshed across instances; no login from environment variables.
 - `mcp-recipe-tools`: the `account_settings` tool, and the label language follows the user's site; safer image downloads.
 

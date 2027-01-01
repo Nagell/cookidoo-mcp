@@ -18,6 +18,7 @@
 
 - [ ] 3.1 Connection id and key in code, access and refresh token; encrypt the access token
 - [ ] 3.2 Refuse tokens whose connection is gone, and tokens from before this change; 503 instead of 401 or `invalid_grant` when the database is unavailable, with tests
+- [ ] 3.3 ChatGPT (D13): accept its callback address, add `iss` and the metadata field, with tests
 
 ## 4. Cookidoo session per connection
 
@@ -42,7 +43,8 @@
 
 - [ ] 6.1 README: setup, diagram, security model, limitations
 - [ ] 6.2 `.env.example`, info page and the skill's setup guide; rebuild `skills/cookidoo.skill`
-- [ ] 6.3 Remove Google from the purpose of the `connector-auth` spec and from the logging scenario in `mcp-recipe-tools`
+- [ ] 6.3 Neutral recipe instructions for ChatGPT
+- [ ] 6.4 Remove Google from the purpose of the `connector-auth` spec and from the logging scenario in `mcp-recipe-tools`
 
 ## 7. Release
 
@@ -53,4 +55,5 @@
 - [ ] 7.5 A second person links an account and sees only their own recipes
 - [ ] 7.6 Change the site, log out (Claude keeps working), disconnect and delete; check that the rows are gone
 - [ ] 7.7 Log in a second time and check that the same user record is found
-- [ ] 7.8 Remove the old `COOKIDOO_*`, `ALLOWED_EMAILS` and `GOOGLE_*` variables in Vercel, and delete the Google OAuth app
+- [ ] 7.8 Connect with a real ChatGPT account: sign in, list, create with a picture, change and delete a recipe. Only if it works, add the steps and the tested plan to README and info page
+- [ ] 7.9 Remove the old `COOKIDOO_*`, `ALLOWED_EMAILS` and `GOOGLE_*` variables in Vercel, and delete the Google OAuth app

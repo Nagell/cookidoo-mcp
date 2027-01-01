@@ -19,7 +19,7 @@ Non-goals: looking like Cookidoo or Vorwerk, rebuilding the whole portfolio site
 | This change | The server change |
 | --- | --- |
 | `public/ui/`, `public/login/`, `public/account/` | everything in `src/` and `api/` |
-| `scripts/pages-mock.mjs` | `vercel.json`, `package.json`, database, docs |
+| `scripts/pages-mock.mjs`, `scripts/pages-answers.mjs` | `vercel.json`, `package.json`, database, docs |
 | `test/pages.test.ts` | its own tests |
 
 The two contracts in `docs/` belong to both. Nobody changes them alone.
@@ -179,6 +179,24 @@ After `connect`, `renew` and `local` it goes to a small page that says "Done", a
 
 A browser does not reload when only the part behind `#` changes, so open each one in a new tab. Disconnecting the current app answers `revoked`, everything else `expires`.
 
+It listens on `127.0.0.1` and port 4000. `HOST` and `PORT` change that, for cloud machines whose preview needs it.
+
+### D7a. Showing the pages without a computer
+
+The pages may be built in the cloud and looked at on a phone. Vercel's preview link only shows messages, and may not open for everyone.
+
+- **Plan A:** run the practice server in the agent's cloud machine and open it with the agent's own preview, such as the browser preview of Codex Cloud. Everything works there, but usually only the signed-in person can open it.
+- **Plan B:** a demo without any server. `node scripts/pages-mock.mjs --demo <folder>` writes a copy of the pages to a folder outside the repository. In the copy, a small script answers the requests in the browser, and a start page links to every state from the tables above. The folder works on any simple web host, for example as a ChatGPT Site, and can be shared as a link.
+- **Always:** pictures of the states in the pull request.
+
+Practice server and demo take their answers from the same file, `scripts/pages-answers.mjs`, so they cannot drift apart.
+
+Rules for the demo, because it is a login form on a foreign address:
+
+- A bar at the top of every page says: "Demo. Please do not enter real login data." / "Demo. Bitte keine echten Zugangsdaten eingeben."
+- Email and password are filled in with invented values, and nothing that is typed leaves the browser.
+- Share the link only with the people who review it, and take it down after the merge. Never put the demo into `public/`, because that goes live.
+
 ### D8. How the settings page works
 
 `account.js` follows the opening steps in [docs/account-contract.md](../../../docs/account-contract.md) and then shows three cards:
@@ -214,9 +232,10 @@ Page content:
 
 Repository:
 
-- [ ] Only the files from D5, `scripts/pages-mock.mjs`, `test/pages.test.ts` and the ticks in `tasks.md` are in the pull request. No change to `package.json`, the lockfile, `.github/` or `vercel.json`.
+- [ ] Only the files from D5, `scripts/pages-mock.mjs`, `scripts/pages-answers.mjs`, `test/pages.test.ts` and the ticks in `tasks.md` are in the pull request. No change to `package.json`, the lockfile, `.github/` or `vercel.json`.
 - [ ] The copied files are the originals. SHA-256 of `basecoat.css`: `9a833021fbf975c646535497515c0eb5d20fb0fefd957c7bd99720017a967cac`. Of `inter-latin.woff2`: `94ebe9c247ba14fd314a779358315f3e9dd2356c0e8070f42b208db2d5e21d6a`.
-- [ ] The practice server listens on `127.0.0.1` only and serves nothing outside `public/`.
+- [ ] The practice server listens on `127.0.0.1` unless told otherwise and serves nothing outside `public/`.
+- [ ] The demo follows its rules in D7a, and no demo code is in `public/`.
 - [ ] No real Cookidoo login was used for testing, and the pictures show invented data only. The practice server accepts any password, so there is no need for a real one.
 
 The server checks everything again on its side. The pages are not the only protection, but they are the only place that sees the password before it is sent.
@@ -225,5 +244,5 @@ The server checks everything again on its side. The pages are not the only prote
 
 - **The contract is wrong or incomplete** → both sides test against its examples, and the server change tries the real page before the release.
 - **The texts still change** → each page keeps them in one place in its script.
-- **The preview on Vercel shows only messages**, because the addresses behind the pages do not exist yet. Use the practice server.
+- **The preview on Vercel shows only messages**, because the addresses behind the pages do not exist yet. Use the practice server or the demo (D7a).
 - **The framework is a copy in the repository**, so it gets no automatic updates. It is only CSS, pinned to one version, and can be replaced by a newer file.
