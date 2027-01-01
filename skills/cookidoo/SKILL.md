@@ -8,7 +8,7 @@ description: "Find Thermomix recipes (Rezeptwelt.de first), create them and uplo
 Main job: turn recipes (an idea, a web recipe, a family recipe) into Thermomix recipes with tappable settings and ingredient chips, saved under "Created Recipes" ("Meine Kreationen") in the user's Cookidoo account.
 
 Ways to do it, in this order:
-1. **Cookidoo MCP connector** (default). Sign-in with Google, no Cookidoo password in the chat.
+1. **Cookidoo MCP connector** (default). The user logs in with their own Cookidoo account on a page of the server, never in the chat.
 2. **Claude in Chrome** (fallback when the connector is not reachable). Uses the user's existing Cookidoo login in their own browser.
 
 Never ask for the Cookidoo email or password and never use login scripts.
@@ -26,10 +26,15 @@ If the connector is missing, give this guide and stop (or, if the user wants, go
 2. In Claude: **Plugins → Add → Add custom connector**.
 3. Enter the address and tap **Add**. A short loading screen shows while Claude connects to the server.
 4. Change nothing on the following detail screens; tap **Continue** with the defaults.
-5. **Sign in with Google.** Only Google accounts the server owner allowed can sign in.
+5. **Log in with your Cookidoo account.** The browser opens the login page of the server. Check that its address is the server from step 1, enter your Cookidoo email and password and choose your country. The password is used once and not stored. The page is unofficial and not from Vorwerk, so only do this if you trust whoever runs the server.
 6. Open a **new chat**, e.g. "Create this recipe in Cookidoo: <link>".
 
 The connector belongs to the Claude account and works on the web, desktop and mobile.
+
+**Settings and expired logins**
+- The user wants to change their Cookidoo country or language, disconnect an app, log in to Cookidoo again or delete their data: call `account_settings` and give them the link. It works once, for 15 minutes, and they should not share it. It changes nothing by itself.
+- A tool says that the Cookidoo login has ended: give the user the link from the error. After they have logged in there, try again. The connector does not have to be added again.
+- A tool says that the service is temporarily unavailable: wait a minute and try again. Don't suggest removing the connector.
 
 ## 2. Find a recipe
 
