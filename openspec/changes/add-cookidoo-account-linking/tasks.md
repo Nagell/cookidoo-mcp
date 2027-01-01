@@ -41,10 +41,10 @@
 
 ## 6. Docs
 
-- [ ] 6.1 README: setup, diagram, security model, limitations
-- [ ] 6.2 `.env.example`, info page and the skill's setup guide; rebuild `skills/cookidoo.skill`
-- [ ] 6.3 Neutral recipe instructions for ChatGPT
-- [ ] 6.4 Remove Google from the purpose of the `connector-auth` spec and from the logging scenario in `mcp-recipe-tools`
+- [x] 6.1 README: setup, diagram, security model, limitations
+- [x] 6.2 `.env.example`, info page and the skill's setup guide; rebuild `skills/cookidoo.skill`
+- [x] 6.3 Neutral recipe instructions for ChatGPT
+- [x] 6.4 Remove Google from the purpose of the `connector-auth` spec and from the logging scenario in `mcp-recipe-tools`
 
 ## 7. Release
 
