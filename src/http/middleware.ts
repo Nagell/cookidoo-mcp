@@ -1,10 +1,11 @@
 // Request middleware for the HTTP app.
 
 import type { MiddlewareHandler } from "hono";
-import { verify } from "../auth/tokens.js";
-import { isAllowedEmail, type AuthConfig } from "../config/env.js";
+import { readAccess, type ConnectionAccess } from "../auth/access.js";
+import { unseal } from "../auth/tokens.js";
+import type { ServerConfig } from "../config/env.js";
 import { RateLimitError } from "../domain/errors.js";
-import type { AuthVariables } from "./oauth/shared.js";
+import type { AppDeps, AppEnv } from "./deps.js";
 
 // Best-effort, per instance: at most `max` calls per user within `windowMs`.
 export function createRateLimiter(max = 20, windowMs = 10 * 60_000) {
@@ -29,35 +30,37 @@ export const requestLog: MiddlewareHandler = async (c, next) => {
   console.log(JSON.stringify({ method: c.req.method, path: c.req.path, status: c.res.status, ms: Date.now() - started }));
 };
 
-// /mcp needs an access token from /token for an allowed email; sets the "user" variable.
-export function requireBearer<E extends { Variables: AuthVariables }>(
-  config: AuthConfig,
-): MiddlewareHandler<E> {
+// /mcp needs an access token from /token whose connection still exists; sets the variables of
+// AppEnv. The connection is looked up every time, so disconnecting takes effect at once. If the
+// database does not answer, this throws and app.ts answers 503: with a 401 the client would drop
+// a working connection, and its key with it.
+export function requireConnection({ config, accounts }: AppDeps): MiddlewareHandler<AppEnv> {
   const challenge = `Bearer resource_metadata="${config.baseUrl}/.well-known/oauth-protected-resource"`;
   return async (c, next) => {
+    c.set("startedAt", Date.now());
     const header = c.req.header("Authorization") ?? "";
     const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-    let email: unknown;
-    if (token) {
-      try {
-        email = (
-          await verify(config.keys, "at", token, {
-            audience: config.resource,
-            issuer: config.baseUrl,
-          })
-        ).sub;
-      } catch {
-        email = undefined;
-      }
-    }
-    if (!isAllowedEmail(config, email)) {
+    const access = token ? await readAccessToken(config, token) : undefined;
+    const store = accounts();
+    const connection = access && (await store.useConnection(access.user, access.connection));
+    if (!connection) {
       c.header(
         "WWW-Authenticate",
         token ? `${challenge}, error="invalid_token"` : challenge,
       );
       return c.json({ error: "invalid_token" }, 401);
     }
-    c.set("user", email);
+    c.set("accounts", store);
+    c.set("access", access);
+    c.set("connection", connection);
     await next();
   };
+}
+
+async function readAccessToken(config: ServerConfig, token: string): Promise<ConnectionAccess | undefined> {
+  try {
+    return readAccess(await unseal(config.keys, "at", token, { audience: config.resource, issuer: config.baseUrl }));
+  } catch {
+    return undefined;
+  }
 }

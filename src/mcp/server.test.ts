@@ -10,9 +10,11 @@ import { guide } from "./guide.js";
 import { registerTools } from "./server.js";
 import { fakeStore } from "../../test/support/fake-store.js";
 
+const accountLink = async () => "https://mcp.example.test/account/#t=ticket";
+
 async function connect(store = fakeStore().store, checkRate: () => void = () => {}) {
   const server = new McpServer({ name: "test", version: "0" });
-  registerTools(server, { store, checkRate });
+  registerTools(server, { store, checkRate, accountLink });
   const [a, b] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test-client", version: "0" });
   await Promise.all([server.connect(a), client.connect(b)]);
@@ -45,15 +47,24 @@ afterEach(() => {
 });
 
 describe("tool set", () => {
-  it("exposes the recipe tools with TM7 guidance", async () => {
+  it("exposes the tools with TM7 guidance", async () => {
     const client = await connect();
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(["create_recipe", "delete_recipe", "find_image", "get_recipe", "list_recipes", "update_recipe"]);
+    expect(tools.map((t) => t.name).sort()).toEqual(["account_settings", "create_recipe", "delete_recipe", "find_image", "get_recipe", "list_recipes", "update_recipe"]);
     expect(tools.find((t) => t.name === "delete_recipe")!.annotations).toMatchObject({ destructiveHint: true });
     const create = tools.find((t) => t.name === "create_recipe")!;
     for (const phrase of ["One setting per action", "match an ingredient line exactly", "reverse for stirring", "", "Do not retry", "list_recipes", "source and image credit", "für die Glasur"]) {
       expect(create.description).toContain(phrase);
     }
+  });
+});
+
+describe("account_settings", () => {
+  it("returns the link and says how to treat it", async () => {
+    const fake = fakeStore();
+    const res = await call(await connect(fake.store), "account_settings", {});
+    expect(res.body).toEqual({ url: await accountLink(), note: expect.stringMatching(/once.*15 minutes.*not be shared/) });
+    expect(fake.calls).toEqual([]);
   });
 });
 
@@ -259,7 +270,7 @@ describe("delete_recipe", () => {
 describe("tool guide language", () => {
   it("shows the label convention of the configured language", async () => {
     const server = new McpServer({ name: "test", version: "0" });
-    registerTools(server, { store: fakeStore().store, checkRate: () => {}, labels: ENGLISH });
+    registerTools(server, { store: fakeStore().store, checkRate: () => {}, accountLink, labels: ENGLISH });
     const [a, b] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: "c", version: "0" });
     await Promise.all([server.connect(a), client.connect(b)]);

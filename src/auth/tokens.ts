@@ -11,10 +11,11 @@ import {
   type JWTPayload,
 } from "jose";
 
-// cid = client_id, par = pending authorization request, code = authorization
-// code, at = access token, rt = refresh token. The type is checked on every
+// cid = client_id, login = a login in progress (cookie), code = authorization
+// code, at = access token, rt = refresh token, ticket = link to the settings page,
+// visit = the settings page's session (cookie). The type is checked on every
 // read so one kind of token can never be used as another.
-export type TokenType = "cid" | "par" | "code" | "at" | "rt";
+export type TokenType = "cid" | "login" | "code" | "at" | "rt" | "ticket" | "visit";
 
 export interface Keys {
   sign: Uint8Array;
@@ -78,22 +79,19 @@ export function sign(
   ).sign(keys.sign);
 }
 
-// Checks signature, type, expiry and optional audience/issuer; returns the claims.
+// Checks signature, type and expiry; returns the claims.
 export async function verify(
   keys: Keys,
   typ: TokenType,
   token: string,
-  opts: TokenOptions = {},
 ): Promise<Claims> {
   const { payload } = await jwtVerify(token, keys.sign, {
     algorithms: ["HS256"],
-    audience: opts.audience,
-    issuer: opts.issuer,
   });
   return checkType(payload as Claims, typ);
 }
 
-// An encrypted token (JWE) for values Claude must carry but not read (codes, refresh tokens).
+// An encrypted token (JWE) for values an AI client or browser must carry but not read.
 export function seal(
   keys: Keys,
   typ: TokenType,
@@ -109,15 +107,18 @@ export function seal(
   ).encrypt(keys.enc);
 }
 
-// Decrypts and checks a sealed token of one type; returns the claims.
+// Decrypts a sealed token and checks type, expiry and optional audience/issuer; returns the claims.
 export async function unseal(
   keys: Keys,
   typ: TokenType,
   token: string,
+  opts: Pick<TokenOptions, "audience" | "issuer"> = {},
 ): Promise<Claims> {
   const { payload } = await jwtDecrypt(token, keys.enc, {
     keyManagementAlgorithms: ["dir"],
     contentEncryptionAlgorithms: ["A256GCM"],
+    audience: opts.audience,
+    issuer: opts.issuer,
   });
   return checkType(payload as Claims, typ);
 }

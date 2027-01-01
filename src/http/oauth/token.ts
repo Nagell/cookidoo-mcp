@@ -1,13 +1,20 @@
 // POST /token: authorization code and refresh token exchange (PKCE S256; refresh tokens stay valid until they expire).
 
 import type { Hono } from "hono";
-import { isAllowedEmail } from "../../config/env.js";
+import { readAccess, type ConnectionAccess } from "../../auth/access.js";
 import { unseal, type Claims } from "../../auth/tokens.js";
-import { SESSION_MAX, issueTokens, nowSeconds, oauthError, pkceS256, safeEqual, type AuthVariables, type OAuthDeps } from "./shared.js";
+import type { AppDeps, AppEnv } from "../deps.js";
+import { issueTokens, nowSeconds, oauthError, pkceS256, safeEqual } from "./shared.js";
 
 // POST /token.
-export function mountToken<E extends { Variables: AuthVariables }>(app: Hono<E>, deps: OAuthDeps): void {
-  const { config } = deps;
+export function mountToken(app: Hono<AppEnv>, { config, accounts }: AppDeps): void {
+  // The access of a code or refresh token while its connection exists. A database that does not
+  // answer throws here and becomes a 503 (app.ts), never invalid_grant: the client would drop a
+  // working connection.
+  const activeAccess = async (claims: Claims): Promise<ConnectionAccess | undefined> => {
+    const access = readAccess(claims);
+    return access && (await accounts().getConnection(access.user, access.connection)) ? access : undefined;
+  };
   app.post("/token", async (c) => {
     const body = await c.req.parseBody();
     const field = (name: string) =>
@@ -47,14 +54,15 @@ export function mountToken<E extends { Variables: AuthVariables }>(app: Hono<E>,
         !safeEqual(pkceS256(verifier), claims.code_challenge)
       )
         return oauthError(c, "invalid_grant", "PKCE verification failed");
-      if (!isAllowedEmail(config, claims.email))
-        return oauthError(c, "invalid_grant", "User is no longer allowed");
-      return c.json(await issueTokens(deps, claims.email, clientId));
+      const access = await activeAccess(claims);
+      if (!access)
+        return oauthError(c, "invalid_grant", "The connection was removed");
+      return c.json(await issueTokens(config, access, clientId));
     }
 
     // Refresh tokens are stateless and not single-use: each refresh issues a new pair, the old
-    // token stays valid until it expires, and the allowlist is checked again. To revoke access,
-    // remove the email or rotate AUTH_SECRET.
+    // token stays valid until it expires or its connection is removed. Rotating AUTH_SECRET
+    // ends all of them.
     if (grantType === "refresh_token") {
       const refreshToken = field("refresh_token");
       if (!refreshToken)
@@ -76,14 +84,14 @@ export function mountToken<E extends { Variables: AuthVariables }>(app: Hono<E>,
           "invalid_grant",
           "Refresh token was issued to another client",
         );
-      if (!isAllowedEmail(config, claims.sub))
-        return oauthError(c, "invalid_grant", "User is no longer allowed");
-      // Tokens from before session_end existed start their 90 days now.
-      const sessionEnd = typeof claims.session_end === "number" ? claims.session_end : nowSeconds() + SESSION_MAX;
-      if (sessionEnd <= nowSeconds())
+      const sessionEnd = claims.session_end;
+      if (typeof sessionEnd !== "number" || sessionEnd <= nowSeconds())
         return oauthError(c, "invalid_grant", "Session expired, sign in again");
+      const access = await activeAccess(claims);
+      if (!access)
+        return oauthError(c, "invalid_grant", "The connection was removed");
       return c.json(
-        await issueTokens(deps, claims.sub, String(claims.client_id), sessionEnd),
+        await issueTokens(config, access, String(claims.client_id), sessionEnd),
       );
     }
 

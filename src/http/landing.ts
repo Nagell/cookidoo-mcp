@@ -3,7 +3,7 @@
 // /mcp address from the config, so every deployment and fork shows its own.
 
 import type { Context, Hono, MiddlewareHandler } from "hono";
-import type { AuthVariables, OAuthDeps } from "./oauth/shared.js";
+import type { AppDeps, AppEnv } from "./deps.js";
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
@@ -16,7 +16,7 @@ interface PageText {
   copied: string;
   notInBrowser: string;
   steps: string[];
-  allowed: string;
+  account: string;
   links: string;
   repo: string;
 }
@@ -32,10 +32,10 @@ const GERMAN: PageText = {
   steps: [
     "Den Skill herunterladen.",
     "In Claude: Plugins → Hinzufügen → Plugin hochladen, die Datei auswählen.",
-    "In Claude: Plugins → Hinzufügen → Eigenen Connector hinzufügen, die Adresse einfügen, die Standardwerte lassen und mit Google anmelden.",
+    "In Claude: Plugins → Hinzufügen → Eigenen Connector hinzufügen, die Adresse einfügen, die Standardwerte lassen und mit deinem Cookidoo-Konto anmelden.",
     "Einen neuen Chat öffnen, z. B. „Leg mir dieses Rezept in Cookidoo an: &lt;Link&gt;“.",
   ],
-  allowed: "Anmelden können nur Google-Konten, die der Betreiber freigegeben hat.",
+  account: "Du brauchst nur ein Cookidoo-Konto. Das Passwort gibst du auf einer Seite dieses Servers ein, nie im Chat.",
   links: "Skill herunterladen",
   repo: "Projekt auf GitHub",
 };
@@ -51,10 +51,10 @@ const ENGLISH: PageText = {
   steps: [
     "Download the skill.",
     "In Claude: Plugins → Add → Upload plugin, then pick the file.",
-    "In Claude: Plugins → Add → Add custom connector, paste the address, keep the defaults and sign in with Google.",
+    "In Claude: Plugins → Add → Add custom connector, paste the address, keep the defaults and log in with your Cookidoo account.",
     "Open a new chat and ask, e.g. “Create this recipe in Cookidoo: &lt;link&gt;”.",
   ],
-  allowed: "Only Google accounts the owner allowed can sign in.",
+  account: "All you need is a Cookidoo account. You enter the password on a page of this server, never in the chat.",
   links: "Download the skill",
   repo: "Project on GitHub",
 };
@@ -67,7 +67,7 @@ function section(t: PageText, address: string, repo: string): string {
 <div class="address"><code>${address}</code><button type="button" class="copy" data-copied="${t.copied}">${t.copy}</button></div>
 <p class="note">${t.notInBrowser}</p>
 <ol class="steps">${t.steps.map((s) => `<li>${s}</li>`).join("")}</ol>
-<p class="note">${t.allowed}</p>
+<p class="note">${t.account}</p>
 <p class="links"><a class="button" href="${repo}/raw/main/skills/cookidoo.skill">${t.links}</a><a href="${repo}">${t.repo}</a></p>
 </section>`;
 }
@@ -149,8 +149,8 @@ for (const b of document.querySelectorAll("button[data-copied]")) {
 }
 
 // GET /: the info page.
-export function mountLanding<E extends { Variables: AuthVariables }>(app: Hono<E>, deps: OAuthDeps): void {
-  const html = landingPage(deps.config.resource, deps.config.repoUrl);
+export function mountLanding(app: Hono<AppEnv>, { config }: AppDeps): void {
+  const html = landingPage(config.resource, config.repoUrl);
   app.get("/", (c) => c.html(html));
 }
 

@@ -1,26 +1,25 @@
 import { Hono } from "hono";
-import { handleMcp, type ToolContext } from "../mcp/server.js";
+import { ConnectionSession } from "../accounts/connection-session.js";
+import { DatabaseUnavailableError } from "../accounts/database.js";
+import { createAccountLink } from "../auth/tickets.js";
+import { CookidooClient } from "../cookidoo/client.js";
+import { findSite } from "../cookidoo/sites.js";
+import { labelsFor } from "../i18n/index.js";
+import { handleMcp } from "../mcp/server.js";
+import { mountAccount } from "./account/routes.js";
+import type { AppDeps, AppEnv } from "./deps.js";
+import { mountLanding, redirectBrowsers } from "./landing.js";
+import { mountLogin } from "./login/session.js";
+import { createRateLimiter, requestLog, requireConnection } from "./middleware.js";
 import { mountAuthorize } from "./oauth/authorize.js";
-import { mountGoogleCallback } from "./oauth/callback.js";
 import { mountMetadata } from "./oauth/metadata.js";
 import { mountRegister } from "./oauth/register.js";
-import type { AuthVariables, OAuthDeps } from "./oauth/shared.js";
 import { mountToken } from "./oauth/token.js";
-import { mountLanding, redirectBrowsers } from "./landing.js";
-import { createRateLimiter, requestLog, requireBearer } from "./middleware.js";
 
-export interface AppEnv {
-  Variables: AuthVariables;
-}
-
-export interface AppDeps extends OAuthDeps {
-  store: ToolContext["store"];
-  // Label language from COOKIDOO_LOCALE; default German.
-  labels?: ToolContext["labels"];
-}
-
-// The whole HTTP app: request log, the info page, OAuth routes, and /mcp behind the bearer check and rate limit.
+// The whole HTTP app: request log, the info page, OAuth routes, the addresses behind the login
+// and settings pages, and /mcp behind the connection check and rate limit.
 export function createApp(deps: AppDeps): Hono<AppEnv> {
+  const { config, endpoints } = deps;
   const app = new Hono<AppEnv>();
   const limit = createRateLimiter();
 
@@ -30,17 +29,35 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   mountMetadata(app, deps);
   mountRegister(app, deps);
   mountAuthorize(app, deps);
-  mountGoogleCallback(app, deps);
   mountToken(app, deps);
+  mountLogin(app, deps);
+  mountAccount(app, deps);
   app.use("/mcp", redirectBrowsers);
-  app.use("/mcp", requireBearer<AppEnv>(deps.config));
+  app.use("/mcp", requireConnection(deps));
   app.all("/mcp", (c) => {
-    const user = c.get("user");
-    return handleMcp(c.req.raw, { store: deps.store, labels: deps.labels, checkRate: () => limit(user) });
+    const { accounts: store, access, connection, startedAt } = c.var;
+    const site = findSite(connection.site);
+    if (!site) throw new Error("The saved site is not in the list");
+    const accountLink = () => createAccountLink(config, access);
+    // One client per request and connection: nothing of a user stays in the instance.
+    const session = new ConnectionSession({ store, access, connection, endpoints, accountLink, startedAt });
+    return handleMcp(c.req.raw, {
+      store: new CookidooClient(site, session),
+      labels: labelsFor(site.locale),
+      checkRate: () => limit(access.user),
+      accountLink,
+    });
   });
   app.notFound((c) => c.text("Not found", 404));
   app.onError((err, c) => {
     console.error(JSON.stringify({ path: c.req.path, error: err.name }));
+    c.header("Cache-Control", "no-store");
+    if (err instanceof DatabaseUnavailableError) {
+      // An outage must not look like a sign-out (design D5). AI clients read the OAuth code,
+      // the two pages the one from their contracts.
+      const forClient = c.req.path === "/mcp" || c.req.path === "/token";
+      return c.json({ error: forClient ? "temporarily_unavailable" : "unavailable" }, 503);
+    }
     return c.json({ error: "server_error" }, 500);
   });
   return app;

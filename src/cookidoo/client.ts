@@ -1,6 +1,5 @@
 // Cookidoo client: authenticated requests to the Created Recipes API and the image upload.
 
-import type { CookidooConfig } from "../config/env.js";
 import {
   API_TIMEOUT_MS,
   FULL_VIEW_ACCEPT,
@@ -13,22 +12,16 @@ import {
 } from "../constants/cookidoo.js";
 import { CookidooError, fetchText, parseJson } from "./errors.js";
 import { asRecord, normalizeRecipe, snippet, toPatchBody } from "./normalize.js";
-import { EnvSession, type AccessTokenSource } from "./session.js";
+import type { AccessTokenSource } from "./session.js";
 import type { SiteAddress } from "./sites.js";
 import type { PatchFields, Recipe, RecipeSummary } from "./types.js";
 
 // Created Recipes API of one Cookidoo account on one site.
 export class CookidooClient {
-  private readonly site: Pick<SiteAddress, "host" | "locale">;
-  private readonly tokens: AccessTokenSource;
-
-  // With only a config, the client logs in with the account from the environment variables.
-  constructor(cfg: CookidooConfig);
-  constructor(site: Pick<SiteAddress, "host" | "locale">, tokens: AccessTokenSource);
-  constructor(from: CookidooConfig | Pick<SiteAddress, "host" | "locale">, tokens?: AccessTokenSource) {
-    this.site = { host: "host" in from ? from.host : `cookidoo.${from.country}`, locale: from.locale };
-    this.tokens = tokens ?? new EnvSession(from as CookidooConfig);
-  }
+  constructor(
+    private readonly site: Pick<SiteAddress, "host" | "locale">,
+    private readonly tokens: AccessTokenSource,
+  ) {}
 
   get baseUrl(): string {
     return `https://${this.site.host}`;

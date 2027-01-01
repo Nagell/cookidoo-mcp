@@ -4,7 +4,7 @@ import { vi } from "vitest";
 
 const CIAM = "https://ciam.prod.cookidoo.vorwerk-digital.com";
 // The accounts the fake accepts. Both have the same password.
-export const fakeAccount = { email: "me@example.com", password: "s3cret-pass", country: "de", locale: "de-DE" };
+export const fakeAccount = { email: "me@example.com", password: "s3cret-pass" };
 export const otherAccount = { email: "other@example.com", password: "s3cret-pass" };
 const ACCOUNT_IDS: Record<string, string> = { [fakeAccount.email]: "account-1", [otherAccount.email]: "account-2" };
 

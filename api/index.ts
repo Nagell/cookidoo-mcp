@@ -1,17 +1,16 @@
-// Vercel entry point: every route is rewritten here (see vercel.json).
+// Vercel entry point: every route without a file in public/ is rewritten here (see vercel.json).
 
 import { handle } from "hono/vercel";
+import { neonExecutor } from "../src/accounts/neon.js";
+import { postgresStore } from "../src/accounts/postgres-store.js";
+import { loadConfig } from "../src/config/env.js";
+import { keepEndpoints } from "../src/cookidoo/auth.js";
 import { createApp } from "../src/http/app.js";
-import { loadAuthConfig, loadCookidooConfig } from "../src/config/env.js";
-import { CookidooClient } from "../src/cookidoo/client.js";
-import { createGoogleAuth } from "../src/auth/google.js";
-import { labelsFor } from "../src/i18n/index.js";
 
-const config = loadAuthConfig();
-const cookidoo = loadCookidooConfig();
-// Module-level: the Cookidoo token stays cached while the instance is warm.
-const store = new CookidooClient(cookidoo);
-const app = createApp({ config, google: createGoogleAuth(config), store, labels: labelsFor(cookidoo.locale) });
+const config = loadConfig();
+// Shared while the instance is warm; neither holds data of a user.
+const executor = neonExecutor(config.databaseUrl);
+const app = createApp({ config, accounts: () => postgresStore(executor), endpoints: keepEndpoints() });
 const handler = handle(app);
 
 export const GET = handler;

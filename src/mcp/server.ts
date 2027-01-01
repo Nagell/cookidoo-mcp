@@ -13,8 +13,9 @@ import { registerGetRecipe } from "./tools/get-recipe.js";
 import { registerListRecipes } from "./tools/list-recipes.js";
 import { registerFindImage } from "./tools/find-image.js";
 import { registerDeleteRecipe } from "./tools/delete-recipe.js";
+import { registerAccountSettings } from "./tools/account-settings.js";
 
-// One MCP request: a new server with the six tools, answered as JSON.
+// One MCP request: a new server with all tools, answered as JSON.
 export async function handleMcp(request: Request, ctx: ToolContext): Promise<Response> {
   const server = new McpServer({ name: "cookidoo-mcp", version: pkg.version });
   registerTools(server, ctx);
@@ -27,13 +28,15 @@ export interface ToolContext {
   store: RecipeStore;
   // Throws when the caller is over the rate limit.
   checkRate: () => void;
+  // A new link to the settings page for the calling connection.
+  accountLink: () => Promise<string>;
   // Label language for mode labels and setting words; default German.
   labels?: Labels;
   // DNS lookup for image downloads; tests replace it.
   lookup?: Lookup;
 }
 
-// Registers the six recipe tools on one server.
+// Registers all tools on one server.
 export function registerTools(server: McpServer, ctx: ToolContext): void {
   const labels = ctx.labels ?? GERMAN;
   registerCreateRecipe(server, ctx, labels);
@@ -42,4 +45,5 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
   registerListRecipes(server, ctx);
   registerFindImage(server, ctx);
   registerDeleteRecipe(server, ctx);
+  registerAccountSettings(server, ctx);
 }

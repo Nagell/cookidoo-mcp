@@ -1,5 +1,7 @@
 // Tool results: the JSON text Claude reads, and the error texts per error kind.
 
+import { ConnectionError } from "../accounts/connection-session.js";
+import { DatabaseUnavailableError } from "../accounts/database.js";
 import { CookidooError } from "../cookidoo/errors.js";
 import type { Recipe } from "../cookidoo/types.js";
 import { RateLimitError, ValidationError } from "../domain/errors.js";
@@ -41,12 +43,13 @@ export function describeError(e: unknown): string {
     if (e.stage === "image-signature" || e.stage === "image-upload") return `Image upload failed at stage "${e.stage}" (${e.status}): ${e.message}`;
     return e.stage === "api" ? `Cookidoo request failed (${e.status}): ${e.message}` : `Cookidoo login failed at stage "${e.stage}" (${e.status}): ${e.message}`;
   }
-  if (e instanceof RateLimitError) return e.message;
+  if (e instanceof RateLimitError || e instanceof ConnectionError) return e.message;
+  if (e instanceof DatabaseUnavailableError) return "The service is temporarily unavailable, and nothing is wrong with the connection. Try again in a minute";
   return "Unexpected error";
 }
 
 // For image steps: also passes on plain errors (download timeouts, Openverse failures).
 export function reason(e: unknown): string {
-  if (e instanceof ValidationError || e instanceof CookidooError || e instanceof RateLimitError) return describeError(e);
+  if (e instanceof ValidationError || e instanceof CookidooError || e instanceof RateLimitError || e instanceof DatabaseUnavailableError) return describeError(e);
   return e instanceof Error ? e.message : String(e);
 }

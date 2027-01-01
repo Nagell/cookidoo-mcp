@@ -2,11 +2,11 @@
 
 import type { Hono } from "hono";
 import { sign } from "../../auth/tokens.js";
-import { isAllowedRedirectUri, oauthError, type AuthVariables, type OAuthDeps } from "./shared.js";
+import type { AppDeps, AppEnv } from "../deps.js";
+import { isAllowedRedirectUri, oauthError } from "./shared.js";
 
 // POST /register.
-export function mountRegister<E extends { Variables: AuthVariables }>(app: Hono<E>, deps: OAuthDeps): void {
-  const { config } = deps;
+export function mountRegister(app: Hono<AppEnv>, { config }: AppDeps): void {
   // Stateless DCR: the client_id is a signed record of the redirect URIs.
   app.post("/register", async (c) => {
     const body = (await c.req.json().catch(() => undefined)) as
@@ -27,7 +27,7 @@ export function mountRegister<E extends { Variables: AuthVariables }>(app: Hono<
       return oauthError(
         c,
         "invalid_redirect_uri",
-        "Only Claude callback and loopback redirect URIs are allowed",
+        "Only the callbacks of Claude and ChatGPT and loopback redirect URIs are allowed",
       );
     }
     const clientName =

@@ -13,7 +13,7 @@ const TABLES: Record<Lang, Labels> = { de: GERMAN, en: ENGLISH };
 export function labelsFor(locale: string | undefined, warn: (message: string) => void = console.warn): Labels {
   const lang = (locale ?? "").toLowerCase().split("-")[0] ?? "";
   if (Object.hasOwn(TABLES, lang)) return TABLES[lang as Lang];
-  warn(`COOKIDOO_LOCALE "${locale ?? ""}" has no label table; using German labels`);
+  warn(`The locale "${locale ?? ""}" has no label table; using German labels`);
   return GERMAN;
 }
 
