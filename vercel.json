@@ -2,6 +2,7 @@
   "regions": [
     "fra1"
   ],
+  "buildCommand": "node scripts/migrate.ts --run",
   "outputDirectory": "public",
   "functions": {
     "api/index.ts": {
