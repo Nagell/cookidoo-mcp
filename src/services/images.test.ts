@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cropSquare, downloadImage, findImages, MAX_IMAGE_BYTES } from "./images.js";
+import { pinnedFetch } from "./pinned-fetch.js";
 
 const publicDns = async () => ["93.184.216.34"];
 const png = async (width: number, height: number) => new Uint8Array(await sharp({ create: { width, height, channels: 3, background: "#c84" } }).png().toBuffer());
@@ -52,6 +53,22 @@ describe("downloadImage", () => {
     let calls = 0;
     const rebinding = async () => (++calls === 1 ? ["93.184.216.34"] : ["127.0.0.1"]);
     await expect(downloadImage("https://img.example/hop", rebinding)).rejects.toThrow(/not a public address/);
+  });
+
+  it("connects to the checked addresses only, whatever DNS answers later", async () => {
+    const body = await png(4, 4);
+    stubFetch((url) => (url.pathname === "/hop" ? new Response(null, { status: 302, headers: { location: "/img.png" } }) : new Response(body, { headers: { "content-type": "image/png" } })));
+    vi.mocked(pinnedFetch).mockClear();
+    const answers = [["93.184.216.34"], ["93.184.216.35", "2606:2800:220:1::1"], ["127.0.0.1"]];
+    const lookup = vi.fn(async () => answers.shift()!);
+    await downloadImage("https://img.example/hop", lookup);
+    // One lookup per hop, and the connection gets exactly its answer.
+    expect(lookup).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(pinnedFetch).mock.calls.map(([url, addresses]) => [url.pathname, addresses])).toEqual([["/hop", ["93.184.216.34"]], ["/img.png", ["93.184.216.35", "2606:2800:220:1::1"]]]);
+  });
+
+  it("refuses an address with a user name or password", async () => {
+    await expect(downloadImage("https://me:pw@img.example/a.png", publicDns)).rejects.toThrow(/user name or password/);
   });
 
   it("stops after three redirects", async () => {

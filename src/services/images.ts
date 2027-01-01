@@ -8,6 +8,7 @@ import type { RecipeStore } from "../cookidoo/client.js";
 import { cleanText, cookidooImagePath, creditLine, type FoundImage } from "../domain/images.js";
 import { ENGLISH, GERMAN, type Labels } from "../i18n/index.js";
 import { ValidationError } from "../domain/errors.js";
+import { pinnedFetch } from "./pinned-fetch.js";
 
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT_MS = 10_000;
@@ -66,36 +67,55 @@ function isPrivateAddress(ip: string): boolean {
 export type Lookup = (host: string) => Promise<string[]>;
 const defaultLookup: Lookup = async (host) => (await dnsLookup(host, { all: true })).map((a) => a.address);
 
-async function assertPublicHttps(url: URL, lookup: Lookup): Promise<void> {
+// The addresses of the host, all of them public. Only these may be connected to.
+async function checkedAddresses(url: URL, lookup: Lookup): Promise<string[]> {
   if (url.protocol !== "https:") throw new ValidationError(`Image URL must use https: ${url.origin}`);
+  if (url.username || url.password) throw new ValidationError("Image URL must not contain a user name or password");
   const host = url.hostname.replace(/^\[|\]$/g, "");
   const addresses = isIP(host) ? [host] : await lookup(host);
   if (addresses.length === 0 || addresses.some(isPrivateAddress)) throw new ValidationError(`Image host ${url.hostname} is not a public address`);
+  return addresses;
 }
 
 // Download an image: https only, public addresses only, redirects only within the same host,
 // 10 s timeout, at most 10 MB, JPEG/PNG/WebP only.
 export async function downloadImage(input: string, lookup: Lookup = defaultLookup): Promise<Uint8Array<ArrayBuffer>> {
-  let url = new URL(input);
-  const host = url.host;
   const signal = AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS);
-  // Each hop is checked again: a public host must not redirect the download to an internal one.
+  try {
+    return await download(new URL(input), lookup, signal);
+  } catch (e) {
+    // An aborted connection only says "aborted"; the signal's reason says it was the timeout.
+    throw signal.aborted && !(e instanceof ValidationError) ? signal.reason : e;
+  }
+}
+
+async function download(start: URL, lookup: Lookup, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
+  let url = start;
+  // Each hop is checked again and connects only to the addresses of its own check:
+  // neither a redirect nor a second DNS answer may lead the download to an internal host.
   for (let hop = 0; ; hop++) {
-    await assertPublicHttps(url, lookup);
-    const res = await fetch(url, { redirect: "manual", signal, headers: { Accept: "image/jpeg,image/png,image/webp" } });
-    const location = res.headers.get("location");
-    if (res.status >= 300 && res.status < 400 && location) {
-      const next = new URL(location, url);
-      if (next.host !== host) throw new ValidationError(`Image URL redirects to another host (${next.host})`);
-      if (hop >= MAX_REDIRECTS) throw new ValidationError(`Image URL redirects more than ${MAX_REDIRECTS} times`);
-      url = next;
-      continue;
+    const addresses = await checkedAddresses(url, lookup);
+    // Some image hosts refuse requests without a User-Agent; "node" is what fetch sends.
+    const headers = { Accept: "image/jpeg,image/png,image/webp", "Accept-Encoding": "identity", "User-Agent": "node" };
+    const res = await pinnedFetch(url, addresses, { signal, headers });
+    try {
+      const location = res.headers.get("location");
+      if (res.status >= 300 && res.status < 400 && location) {
+        const next = new URL(location, url);
+        if (next.host !== start.host) throw new ValidationError(`Image URL redirects to another host (${next.host})`);
+        if (hop >= MAX_REDIRECTS) throw new ValidationError(`Image URL redirects more than ${MAX_REDIRECTS} times`);
+        url = next;
+        continue;
+      }
+      if (!res.ok) throw new ValidationError(`Image download failed (${res.status})`);
+      const type = (res.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+      if (!IMAGE_TYPES.has(type)) throw new ValidationError(`Image must be JPEG, PNG or WebP, got "${type || "unknown"}"`);
+      if (Number(res.headers.get("content-length") ?? 0) > MAX_IMAGE_BYTES) throw new ValidationError("Image is larger than 10 MB");
+      return await readCapped(res);
+    } finally {
+      // Closes the connection when the body was not read to its end.
+      await res.body?.cancel().catch(() => undefined);
     }
-    if (!res.ok) throw new ValidationError(`Image download failed (${res.status})`);
-    const type = (res.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
-    if (!IMAGE_TYPES.has(type)) throw new ValidationError(`Image must be JPEG, PNG or WebP, got "${type || "unknown"}"`);
-    if (Number(res.headers.get("content-length") ?? 0) > MAX_IMAGE_BYTES) throw new ValidationError("Image is larger than 10 MB");
-    return readCapped(res);
   }
 }
 

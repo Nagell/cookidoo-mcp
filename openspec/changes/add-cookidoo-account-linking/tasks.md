@@ -35,7 +35,7 @@
 - [ ] 5.4 Disconnect and delete everything, with `cookidoo_key` in the answer
 - [ ] 5.5 `account_settings` tool, and the link in errors for an expired login
 - [ ] 5.6 Tests: missing cookie, foreign `Origin`, two tabs, forged or expired request, used or expired ticket, a different Cookidoo account on login again, all three attempt limits, a change after logging out, no password or key in logs or database
-- [ ] 5.7 Connect image downloads to the checked address (scan finding s4-5), without a new dependency if possible
+- [x] 5.7 Connect image downloads to the checked address (scan finding s4-5), without a new dependency if possible
 - [ ] 5.8 Info page at `/` in the new look with the files in `/ui/` (needs `add-login-page`), checked on desktop and phone size
 - [ ] 5.9 When `add-login-page` is merged: run both real pages against this server with a simulated Cookidoo: all three login purposes and every action on the settings page
 
