@@ -35,7 +35,7 @@ const GERMAN: PageText = {
     "In Claude: Plugins → Hinzufügen → Eigenen Connector hinzufügen, die Adresse einfügen, die Standardwerte lassen und mit deinem Cookidoo-Konto anmelden.",
     "Einen neuen Chat öffnen, z. B. „Leg mir dieses Rezept in Cookidoo an: &lt;Link&gt;“.",
   ],
-  account: "Du brauchst nur ein Cookidoo-Konto. Das Passwort gibst du auf einer Seite dieses Servers ein, nie im Chat.",
+  account: "Du brauchst nur ein Cookidoo-Konto. Dein Passwort gibst du auf einer Seite dieses Servers ein, nie im Chat. Es wird einmal zum Anmelden benutzt und nicht gespeichert. Um dein Land zu ändern, eine App zu trennen oder deine Daten zu löschen, bitte Claude, die Cookidoo-Einstellungen zu öffnen. Inoffiziell, nicht von Vorwerk.",
   links: "Skill herunterladen",
   repo: "Projekt auf GitHub",
 };
@@ -54,7 +54,7 @@ const ENGLISH: PageText = {
     "In Claude: Plugins → Add → Add custom connector, paste the address, keep the defaults and log in with your Cookidoo account.",
     "Open a new chat and ask, e.g. “Create this recipe in Cookidoo: &lt;link&gt;”.",
   ],
-  account: "All you need is a Cookidoo account. You enter the password on a page of this server, never in the chat.",
+  account: "All you need is a Cookidoo account. You enter your password on a page of this server, never in the chat. It is used once to log in and is not stored. To change your country, disconnect an app or delete your data, ask Claude to open the Cookidoo settings. Unofficial, not from Vorwerk.",
   links: "Download the skill",
   repo: "Project on GitHub",
 };

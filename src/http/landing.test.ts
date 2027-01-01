@@ -17,6 +17,8 @@ describe("info page", () => {
     expect(html).toContain('href="https://github.com/someone/cookidoo-fork"');
     expect(html).toContain("Eigenen Connector hinzufügen");
     expect(html).toContain("Add custom connector");
+    expect(html).toContain("nicht gespeichert");
+    expect(html).toContain("is not stored");
     expect(html).toContain('data-set-lang="de"');
     expect(html).toContain('data-set-lang="en"');
   });
