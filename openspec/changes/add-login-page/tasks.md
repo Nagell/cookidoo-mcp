@@ -27,7 +27,8 @@
 - [ ] 5.2 Every email and address of the practice server in the browser, with no error in the console
 - [ ] 5.3 320 px, a normal phone and a desktop, each in light and dark, and once with reduced motion
 - [ ] 5.4 Keyboard only, zoom to 200%, and one password manager
-- [ ] 5.5 `pnpm typecheck` and `pnpm test`
+- [ ] 5.5 Security checklist D9, point by point; put the result in the pull request
+- [ ] 5.6 `pnpm typecheck` and `pnpm test`
 
 ## 6. Hand over
 

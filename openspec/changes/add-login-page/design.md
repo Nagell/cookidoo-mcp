@@ -195,6 +195,32 @@ After logging out, deleting or an ended visit, the page removes email and apps f
 
 The ticket is removed from the address before anything else happens, and never stored or logged. Names of apps go into the page with `textContent`.
 
+### D9. Security checklist
+
+For whoever builds the pages and whoever reviews them. Most points are explained above; this is the list to tick off.
+
+Password and ticket:
+
+- [ ] The password only goes to `/login/session`, and the ticket only to `/account/session`. Neither appears in the console, the address bar, `localStorage` or an error message. The only thing in `localStorage` is `lang`.
+- [ ] The form has `method="post"`, so the password cannot end up in the address if the script fails (D2).
+- [ ] The ticket is removed from the address bar before the first request (D8).
+
+Page content:
+
+- [ ] Everything from the server goes in with `textContent`. No `innerHTML`, `insertAdjacentHTML`, `document.write` or `eval`.
+- [ ] The redirect is checked with `new URL` as in the login contract, and `javascript:` and `http://localhost.example.com` are refused.
+- [ ] Nothing loads from another server, and the pages work under the rule from D3 without loosening it.
+- [ ] After logging out, deleting or an ended visit, no personal data is left on the screen, also after the back button.
+
+Repository:
+
+- [ ] Only the files from D5, `scripts/pages-mock.mjs`, `test/pages.test.ts` and the ticks in `tasks.md` are in the pull request. No change to `package.json`, the lockfile, `.github/` or `vercel.json`.
+- [ ] The copied files are the originals. SHA-256 of `basecoat.css`: `9a833021fbf975c646535497515c0eb5d20fb0fefd957c7bd99720017a967cac`. Of `inter-latin.woff2`: `94ebe9c247ba14fd314a779358315f3e9dd2356c0e8070f42b208db2d5e21d6a`.
+- [ ] The practice server listens on `127.0.0.1` only and serves nothing outside `public/`.
+- [ ] No real Cookidoo login was used for testing, and the pictures show invented data only. The practice server accepts any password, so there is no need for a real one.
+
+The server checks everything again on its side. The pages are not the only protection, but they are the only place that sees the password before it is sent.
+
 ## Risks / Trade-offs
 
 - **The contract is wrong or incomplete** → both sides test against its examples, and the server change tries the real page before the release.
